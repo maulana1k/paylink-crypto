@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { BrandMark, NetworkPill } from "../ui";
+import CountUp from "../../components/reactbits/CountUp";
+import TiltedCard from "../../components/reactbits/TiltedCard";
 
 type Status = "pending" | "detected" | "confirmed" | "underpaid" | "overpaid";
 
@@ -88,23 +90,29 @@ function StatusView() {
       </header>
 
       <main className="flex flex-1 items-center justify-center p-6">
-        <div className="glass w-full max-w-md rounded-2xl p-7 text-center">
-          <p className="text-xs uppercase tracking-wider text-[var(--muted)]">
+        <div className="glass w-full max-w-lg rounded-[2rem] p-8 text-center sm:p-10">
+          <p className="text-xs font-medium uppercase tracking-[0.18em] text-[var(--muted)]">
             {data.label || "Payment request"}
           </p>
-          <p className="mt-2 font-mono text-4xl font-bold tracking-tight">
-            <span className="text-accent">{data.amount}</span>{" "}
-            <span className="text-lg text-[var(--muted)]">USDC</span>
-          </p>
+
+          {/* Huge amount */}
+          <div className="mt-3 flex items-baseline justify-center gap-2 font-mono font-bold tracking-tight">
+            <CountUp
+              to={Number(data.amount)}
+              duration={1.1}
+              className="text-accent text-6xl sm:text-7xl"
+            />
+            <span className="text-xl text-[var(--muted)] sm:text-2xl">USDC</span>
+          </div>
 
           {data.status === "confirmed" && (
-            <div className="animate-pop mt-5 text-6xl" aria-hidden>
+            <div className="animate-pop mt-6 text-7xl" aria-hidden>
               ✅
             </div>
           )}
 
           <div
-            className={`mt-5 inline-flex items-center gap-2 rounded-full border border-white/10 px-3.5 py-1.5 text-sm font-medium ${badge.cls}`}
+            className={`mt-6 inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold ${badge.cls}`}
           >
             <span className={badge.live ? "animate-soft-pulse" : ""}>
               {badge.text}
@@ -113,45 +121,62 @@ function StatusView() {
 
           {showQR && (
             <>
-              <div className="mt-7 text-left">
-                <span className="text-xs font-medium uppercase tracking-wider text-[var(--muted)]">
+              {/* Shareable link — primary action */}
+              <div className="mt-8 text-left">
+                <span className="text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
                   Shareable link
                 </span>
                 <button
                   onClick={copyLink}
-                  className="mt-1.5 flex w-full items-center justify-between gap-2 rounded-xl border border-violet-400/30 bg-violet-500/[0.06] px-3 py-2.5 text-left font-mono text-xs transition-colors hover:border-violet-400/60"
+                  className="mt-2 flex w-full items-center justify-between gap-2 rounded-2xl border-2 border-violet-300 bg-violet-50 px-4 py-3 text-left font-mono text-sm transition-colors hover:border-violet-400"
                 >
-                  <span className="truncate">{shareUrl}</span>
-                  <span className="shrink-0 text-accent">
+                  <span className="truncate text-foreground">{shareUrl}</span>
+                  <span className="text-accent shrink-0 font-semibold">
                     {linkCopied ? "copied" : "copy link"}
                   </span>
                 </button>
-                <p className="mt-1.5 text-xs text-[var(--muted)]">
+                <p className="mt-2 text-xs text-[var(--muted)]">
                   Send this link — it confirms itself on-chain when paid.
                 </p>
               </div>
 
-              <div className="mt-6 flex flex-col items-center">
-                <div className="rounded-2xl bg-white p-3 shadow-lg shadow-violet-500/10">
-                  <QRCodeSVG value={data.eip681Uri} size={184} />
+              {/* QR with stacked + tilt card effect */}
+              <div className="mt-10 flex flex-col items-center">
+                <div className="relative w-fit">
+                  <div
+                    aria-hidden
+                    className="card-coral absolute inset-0 -rotate-3 rounded-[1.75rem]"
+                  />
+                  <div
+                    aria-hidden
+                    className="card-purple absolute inset-0 rotate-3 rounded-[1.75rem]"
+                  />
+                  <TiltedCard
+                    rotateAmplitude={10}
+                    scaleOnHover={1.05}
+                    className="rounded-[1.75rem] bg-white p-5 shadow-2xl shadow-violet-900/20"
+                  >
+                    <QRCodeSVG value={data.eip681Uri} size={224} />
+                  </TiltedCard>
                 </div>
-                <p className="mt-2 text-xs text-[var(--muted)]">
+                <p className="mt-4 text-xs text-[var(--muted)]">
                   Or scan with a wallet to pay
                 </p>
               </div>
             </>
           )}
 
-          <div className="mt-7 text-left">
-            <span className="text-xs font-medium uppercase tracking-wider text-[var(--muted)]">
+          {/* Recipient */}
+          <div className="mt-8 text-left">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
               Send to{resolvedFrom ? ` · resolved from ${resolvedFrom}` : ""}
             </span>
             <button
               onClick={copy}
-              className="mt-1.5 flex w-full items-center justify-between gap-2 rounded-xl border border-[var(--card-border)] bg-white/[0.03] px-3 py-2.5 text-left font-mono text-xs transition-colors hover:border-violet-400/50"
+              className="mt-2 flex w-full items-center justify-between gap-2 rounded-2xl border border-[var(--hairline)] bg-[#faf6f0] px-4 py-3 text-left font-mono text-xs transition-colors hover:border-violet-300"
             >
-              <span className="truncate">{data.recipient}</span>
-              <span className="shrink-0 text-accent">
+              <span className="truncate text-foreground">{data.recipient}</span>
+              <span className="text-accent shrink-0 font-semibold">
                 {copied ? "copied" : "copy"}
               </span>
             </button>
@@ -162,16 +187,16 @@ function StatusView() {
               href={`https://sepolia.basescan.org/tx/${data.txHash}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-accent mt-5 inline-block font-mono text-sm hover:underline"
+              className="text-accent mt-6 inline-block font-mono text-sm font-semibold hover:underline"
             >
               View transaction ↗
             </a>
           )}
 
-          <div className="mt-7 border-t border-white/10 pt-5">
+          <div className="mt-8 border-t border-[var(--hairline)] pt-6">
             <Link
               href="/create"
-              className="text-xs text-[var(--muted)] hover:text-foreground"
+              className="text-sm text-[var(--muted)] transition-colors hover:text-foreground"
             >
               ← Create another
             </Link>
@@ -187,9 +212,9 @@ function statusBadge(d: RequestData): {
   cls: string;
   live: boolean;
 } {
-  const green = "bg-emerald-500/10 text-emerald-300";
-  const violet = "bg-violet-500/10 text-violet-200";
-  const red = "bg-red-500/10 text-red-300";
+  const green = "bg-emerald-100 text-emerald-700";
+  const violet = "bg-violet-100 text-violet-700";
+  const red = "bg-red-100 text-red-700";
   switch (d.status) {
     case "confirmed":
       return { text: "Confirmed on-chain", cls: green, live: false };
