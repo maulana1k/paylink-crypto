@@ -17,21 +17,24 @@ func spaHandler(staticFS fs.FS) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		reqPath := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
 
-		// Root or an existing file → let the file server handle it (correct
-		// content types, range requests, etc.).
+		// Root → serve index.html.
 		if reqPath == "" {
 			fileServer.ServeHTTP(w, r)
 			return
 		}
-		if f, err := staticFS.Open(reqPath); err == nil {
-			f.Close()
+
+		// Asset (has an extension): serve it, or let the file server 404 — don't
+		// mask a broken asset reference with the HTML shell.
+		if path.Ext(reqPath) != "" {
 			fileServer.ServeHTTP(w, r)
 			return
 		}
 
-		// A missing path that looks like an asset (has a file extension) is a
-		// genuine 404 — don't mask a broken asset reference with the HTML shell.
-		if path.Ext(reqPath) != "" {
+		// Clean route like /create: prefer the exported <route>.html so we serve
+		// it directly instead of triggering http.FileServer's directory redirect.
+		if f, err := staticFS.Open(reqPath + ".html"); err == nil {
+			f.Close()
+			r.URL.Path = "/" + reqPath + ".html"
 			fileServer.ServeHTTP(w, r)
 			return
 		}

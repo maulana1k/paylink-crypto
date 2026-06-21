@@ -12,9 +12,24 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const title = "paylink — request crypto, know the second it's paid";
+const description =
+  "Shareable USDC payment links that confirm themselves on-chain. No signup, no fees.";
+
 export const metadata: Metadata = {
-  title: "paylink",
-  description: "Request crypto, know when it's settled.",
+  title,
+  description,
+  openGraph: {
+    title,
+    description,
+    type: "website",
+    siteName: "paylink",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title,
+    description,
+  },
 };
 
 export default function RootLayout({

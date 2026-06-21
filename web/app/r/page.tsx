@@ -4,13 +4,9 @@ import { QRCodeSVG } from "qrcode.react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
+import { BrandMark, NetworkPill } from "../ui";
 
-type Status =
-  | "pending"
-  | "detected"
-  | "confirmed"
-  | "underpaid"
-  | "overpaid";
+type Status = "pending" | "detected" | "confirmed" | "underpaid" | "overpaid";
 
 type RequestData = {
   id: string;
@@ -46,13 +42,11 @@ function StatusView() {
     }
   }, [id]);
 
-  // Initial load + poll every 6s while pending.
   useEffect(() => {
     load();
   }, [load]);
 
   useEffect(() => {
-    // Keep polling while we're still waiting on the chain.
     if (!data || (data.status !== "pending" && data.status !== "detected"))
       return;
     const t = setInterval(load, 6000);
@@ -74,97 +68,119 @@ function StatusView() {
   const showQR = data.status === "pending";
 
   return (
-    <main className="flex flex-1 items-center justify-center p-6">
-      <div className="w-full max-w-md rounded-2xl border border-black/10 p-6 text-center dark:border-white/15">
-        <p className="text-xs uppercase tracking-wider text-foreground/50">
-          {data.label || "Payment request"}
-        </p>
-        <p className="mt-1 text-4xl font-bold tracking-tight">
-          {data.amount} <span className="text-lg text-foreground/50">USDC</span>
-        </p>
+    <div className="flex flex-1 flex-col">
+      <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-6 py-5">
+        <BrandMark />
+        <NetworkPill />
+      </header>
 
-        {data.status === "confirmed" && (
-          <div className="animate-pop mt-4 text-6xl" aria-hidden>
-            ✅
-          </div>
-        )}
+      <main className="flex flex-1 items-center justify-center p-6">
+        <div className="glass w-full max-w-md rounded-2xl p-7 text-center">
+          <p className="text-xs uppercase tracking-wider text-[var(--muted)]">
+            {data.label || "Payment request"}
+          </p>
+          <p className="mt-2 font-mono text-4xl font-bold tracking-tight">
+            <span className="text-accent">{data.amount}</span>{" "}
+            <span className="text-lg text-[var(--muted)]">USDC</span>
+          </p>
 
-        <div
-          className={`mt-4 inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-medium ${badge.cls}`}
-        >
-          {badge.text}
-        </div>
-
-        {showQR && (
-          <div className="mt-6 flex justify-center">
-            <div className="rounded-xl bg-white p-3">
-              <QRCodeSVG value={data.eip681Uri} size={180} />
+          {data.status === "confirmed" && (
+            <div className="animate-pop mt-5 text-6xl" aria-hidden>
+              ✅
             </div>
-          </div>
-        )}
+          )}
 
-        <div className="mt-6 text-left">
-          <span className="text-xs font-medium uppercase tracking-wider text-foreground/50">
-            Send to{resolvedFrom ? ` (resolved from ${resolvedFrom})` : ""}
-          </span>
-          <button
-            onClick={copy}
-            className="mt-1 flex w-full items-center justify-between gap-2 rounded-xl border border-black/15 px-3 py-2 text-left font-mono text-xs hover:border-indigo-500 dark:border-white/20"
+          <div
+            className={`mt-5 inline-flex items-center gap-2 rounded-full border border-white/10 px-3.5 py-1.5 text-sm font-medium ${badge.cls}`}
           >
-            <span className="truncate">{data.recipient}</span>
-            <span className="shrink-0 text-indigo-600">
-              {copied ? "copied" : "copy"}
+            <span className={badge.live ? "animate-soft-pulse" : ""}>
+              {badge.text}
             </span>
-          </button>
-        </div>
+          </div>
 
-        {data.txHash && (
-          <a
-            href={`https://sepolia.basescan.org/tx/${data.txHash}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-4 inline-block text-sm text-indigo-600 hover:underline"
-          >
-            View transaction ↗
-          </a>
-        )}
+          {showQR && (
+            <div className="mt-7 flex justify-center">
+              <div className="rounded-2xl bg-white p-3 shadow-lg shadow-violet-500/10">
+                <QRCodeSVG value={data.eip681Uri} size={184} />
+              </div>
+            </div>
+          )}
 
-        <div className="mt-6 border-t border-black/10 pt-4 dark:border-white/15">
-          <Link href="/" className="text-xs text-foreground/50 hover:underline">
-            ← Create another
-          </Link>
+          <div className="mt-7 text-left">
+            <span className="text-xs font-medium uppercase tracking-wider text-[var(--muted)]">
+              Send to{resolvedFrom ? ` · resolved from ${resolvedFrom}` : ""}
+            </span>
+            <button
+              onClick={copy}
+              className="mt-1.5 flex w-full items-center justify-between gap-2 rounded-xl border border-[var(--card-border)] bg-white/[0.03] px-3 py-2.5 text-left font-mono text-xs transition-colors hover:border-violet-400/50"
+            >
+              <span className="truncate">{data.recipient}</span>
+              <span className="shrink-0 text-accent">
+                {copied ? "copied" : "copy"}
+              </span>
+            </button>
+          </div>
+
+          {data.txHash && (
+            <a
+              href={`https://sepolia.basescan.org/tx/${data.txHash}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-accent mt-5 inline-block font-mono text-sm hover:underline"
+            >
+              View transaction ↗
+            </a>
+          )}
+
+          <div className="mt-7 border-t border-white/10 pt-5">
+            <Link
+              href="/create"
+              className="text-xs text-[var(--muted)] hover:text-foreground"
+            >
+              ← Create another
+            </Link>
+          </div>
         </div>
-      </div>
-    </main>
+      </main>
+    </div>
   );
 }
 
-function statusBadge(d: RequestData): { text: string; cls: string } {
-  const green = "bg-green-500/10 text-green-700 dark:text-green-400";
-  const amber = "bg-amber-500/10 text-amber-700 dark:text-amber-400";
-  const red = "bg-red-500/10 text-red-700 dark:text-red-400";
+function statusBadge(d: RequestData): {
+  text: string;
+  cls: string;
+  live: boolean;
+} {
+  const green = "bg-emerald-500/10 text-emerald-300";
+  const violet = "bg-violet-500/10 text-violet-200";
+  const red = "bg-red-500/10 text-red-300";
   switch (d.status) {
     case "confirmed":
-      return { text: "✅ Confirmed", cls: green };
+      return { text: "Confirmed on-chain", cls: green, live: false };
     case "detected":
       return {
-        text: `🔎 Detected, confirming (${d.confirmations ?? 0}/${
+        text: `Detected · confirming ${d.confirmations ?? 0}/${
           d.confirmationsRequired ?? 1
-        })`,
-        cls: amber,
+        }`,
+        cls: violet,
+        live: true,
       };
     case "underpaid":
-      return { text: `⚠️ Underpaid by ${d.delta?.replace("-", "")} USDC`, cls: red };
+      return {
+        text: `Underpaid by ${d.delta?.replace("-", "")} USDC`,
+        cls: red,
+        live: false,
+      };
     case "overpaid":
-      return { text: `⚠️ Overpaid by ${d.delta} USDC`, cls: red };
+      return { text: `Overpaid by ${d.delta} USDC`, cls: red, live: false };
     default:
-      return { text: "⏳ Waiting for payment…", cls: amber };
+      return { text: "Waiting for payment…", cls: violet, live: true };
   }
 }
 
 function Centered({ children }: { children: React.ReactNode }) {
   return (
-    <main className="flex flex-1 items-center justify-center p-6 text-sm text-foreground/60">
+    <main className="flex flex-1 items-center justify-center p-6 text-sm text-[var(--muted)]">
       {children}
     </main>
   );
