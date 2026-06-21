@@ -7,7 +7,10 @@
 -include .env
 export
 
-GCP_PROJECT   ?= paylink-dev
+# strip stray whitespace that sneaks in from .env values
+GCP_PROJECT   := $(strip $(if $(GCP_PROJECT),$(GCP_PROJECT),paylink-dev))
+ALCHEMY_API_KEY := $(strip $(ALCHEMY_API_KEY))
+SWEEP_TOKEN   := $(strip $(SWEEP_TOKEN))
 REGION        ?= asia-southeast1
 SERVICE       ?= paylink
 CONFIRMATIONS ?= 2
@@ -38,7 +41,7 @@ docker: ## Build the production container image
 deploy: ## Deploy to Cloud Run from source (pass ALCHEMY_API_KEY=...)
 	gcloud run deploy $(SERVICE) --source . --project=$(GCP_PROJECT) --region=$(REGION) \
 		--allow-unauthenticated \
-		--set-env-vars=ALCHEMY_API_KEY=$(ALCHEMY_API_KEY),CHAIN_ID=84532,GCP_PROJECT=$(GCP_PROJECT),CONFIRMATIONS=$(CONFIRMATIONS),SWEEP_TOKEN=$(SWEEP_TOKEN)
+		--set-env-vars="ALCHEMY_API_KEY=$(ALCHEMY_API_KEY),CHAIN_ID=84532,GCP_PROJECT=$(GCP_PROJECT),CONFIRMATIONS=$(CONFIRMATIONS),SWEEP_TOKEN=$(SWEEP_TOKEN)"
 
 clean: ## Remove build artifacts
 	rm -rf bin web/out web/.next
