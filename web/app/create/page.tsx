@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { BrandMark, NetworkPill } from "../ui";
+import SpotlightCard from "../../components/reactbits/SpotlightCard";
 
 export default function CreatePage() {
   const router = useRouter();
@@ -48,15 +49,19 @@ export default function CreatePage() {
       <main className="flex flex-1 items-center justify-center p-6">
         <div className="w-full max-w-md">
           <header className="mb-8 text-center">
-            <h1 className="text-2xl font-bold tracking-tight">
+            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
               New payment request
             </h1>
-            <p className="mt-1 text-sm text-[var(--muted)]">
+            <p className="mt-2 text-sm text-[var(--muted)]">
               Request USDC. Know the second it&apos;s paid.
             </p>
           </header>
 
-          <form onSubmit={onSubmit} className="glass space-y-5 rounded-2xl p-6">
+          <SpotlightCard
+            spotlightColor="rgba(109,40,217,0.12)"
+            className="glass rounded-3xl p-6"
+          >
+            <form onSubmit={onSubmit} className="space-y-5">
             <Field label="What's it for?">
               <input
                 value={label}
@@ -91,7 +96,7 @@ export default function CreatePage() {
             </Field>
 
             {error && (
-              <p className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-300">
+              <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">
                 {error}
               </p>
             )}
@@ -99,11 +104,12 @@ export default function CreatePage() {
             <button
               type="submit"
               disabled={submitting}
-              className="btn-accent w-full rounded-xl px-4 py-3 font-semibold"
+              className="btn-accent w-full px-4 py-3.5 font-semibold"
             >
               {submitting ? "Creating…" : "Create payment link"}
             </button>
-          </form>
+            </form>
+          </SpotlightCard>
 
           <p className="mt-4 text-center text-xs text-[var(--muted)]">
             No signup, no fees · a unique cents-suffix makes each request
@@ -116,7 +122,7 @@ export default function CreatePage() {
 }
 
 const inputClass =
-  "w-full rounded-xl border border-[var(--card-border)] bg-white/[0.03] px-3 py-2.5 text-sm outline-none transition-colors placeholder:text-white/25 focus:border-violet-400/60";
+  "w-full rounded-xl border border-[var(--hairline)] bg-[#faf6f0] px-3.5 py-3 text-sm text-foreground outline-none transition-colors placeholder:text-black/25 focus:border-violet-500/70 focus:bg-white focus:ring-2 focus:ring-violet-500/15";
 
 function Field({
   label,
