@@ -2,6 +2,11 @@
 # The frontend must be built before any Go build because the binary embeds
 # web/out via go:embed.
 
+# Load local secrets/config (GCP_PROJECT, ALCHEMY_API_KEY) if present, and
+# export them to recipe environments (e.g. `go run`). .env is gitignored.
+-include .env
+export
+
 GCP_PROJECT ?= paylink-dev
 REGION      ?= asia-southeast1
 SERVICE     ?= paylink
