@@ -6,8 +6,6 @@ import (
 	"net/http/httptest"
 	"testing"
 	"testing/fstest"
-
-	"paylink/internal/config"
 )
 
 func TestHealth(t *testing.T) {
@@ -16,7 +14,7 @@ func TestHealth(t *testing.T) {
 	staticFS := fstest.MapFS{
 		"index.html": &fstest.MapFile{Data: []byte("<!doctype html><title>paylink</title>")},
 	}
-	srv := httptest.NewServer(NewRouter(config.Config{}, staticFS))
+	srv := httptest.NewServer(NewRouter(API{}, staticFS))
 	defer srv.Close()
 
 	res, err := http.Get(srv.URL + "/api/health")
@@ -41,7 +39,7 @@ func TestSPAFallback(t *testing.T) {
 	staticFS := fstest.MapFS{
 		"index.html": &fstest.MapFile{Data: []byte("SHELL")},
 	}
-	srv := httptest.NewServer(NewRouter(config.Config{}, staticFS))
+	srv := httptest.NewServer(NewRouter(API{}, staticFS))
 	defer srv.Close()
 
 	// An unknown non-asset route should fall back to the SPA shell.

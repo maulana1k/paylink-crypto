@@ -3,22 +3,44 @@
 package httpapi
 
 import (
+	"context"
 	"io/fs"
 	"net/http"
 
 	"paylink/internal/config"
+	"paylink/internal/store"
 )
+
+// RequestStore is the persistence behavior the handlers need (satisfied by
+// *store.Store; a fake is used in tests).
+type RequestStore interface {
+	Create(ctx context.Context, r store.Request) error
+	Get(ctx context.Context, id string) (store.Request, error)
+	MarkPaid(ctx context.Context, id, txHash string) error
+}
+
+// ChainReader is the on-chain behavior the handlers need (satisfied by
+// *chain.Client; a fake is used in tests).
+type ChainReader interface {
+	CurrentBlock(ctx context.Context) (int64, error)
+	FindTransfer(ctx context.Context, recipient, contract string, fromBlock int64, amountRaw string) (txHash string, found bool, err error)
+}
+
+// API holds handler dependencies.
+type API struct {
+	Cfg   config.Config
+	Store RequestStore
+	Chain ChainReader
+}
 
 // NewRouter builds the application handler. staticFS must be rooted at the
 // frontend's web/out directory (see paylink.StaticFS + fs.Sub in cmd/server).
-//
-// cfg is accepted now so Phase 1 handlers can use it without changing this
-// signature; Phase 0 doesn't read it yet.
-func NewRouter(_ config.Config, staticFS fs.FS) http.Handler {
+func NewRouter(api API, staticFS fs.FS) http.Handler {
 	mux := http.NewServeMux()
 
-	// JSON API.
 	mux.HandleFunc("GET /api/health", health)
+	mux.HandleFunc("POST /api/requests", api.createRequest)
+	mux.HandleFunc("GET /api/requests/{id}", api.getRequest)
 
 	// Everything else: the static SPA with index.html fallback.
 	mux.Handle("/", spaHandler(staticFS))

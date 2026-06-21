@@ -14,9 +14,13 @@ import (
 	"syscall"
 	"time"
 
+	"cloud.google.com/go/firestore"
+
 	"paylink"
+	"paylink/internal/chain"
 	"paylink/internal/config"
 	"paylink/internal/httpapi"
+	"paylink/internal/store"
 )
 
 func main() {
@@ -28,9 +32,26 @@ func main() {
 		log.Fatalf("sub static fs: %v", err)
 	}
 
+	// Firestore via ADC (no key files). Empty ProjectID → auto-detect.
+	projectID := cfg.ProjectID
+	if projectID == "" {
+		projectID = firestore.DetectProjectID
+	}
+	fsClient, err := firestore.NewClient(context.Background(), projectID)
+	if err != nil {
+		log.Fatalf("firestore client: %v", err)
+	}
+	defer fsClient.Close()
+
+	api := httpapi.API{
+		Cfg:   cfg,
+		Store: store.New(fsClient),
+		Chain: chain.New(cfg),
+	}
+
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           httpapi.NewRouter(cfg, staticFS),
+		Handler:           httpapi.NewRouter(api, staticFS),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
