@@ -1,9 +1,5 @@
-# PRD — "Settled": Crypto Payment Requests
+# PRD — "PayLink": Crypto Payment Requests
 
-> Take-home project for Pixel8Labs. Built to be handed directly to Claude Code.
-> Rename the product if you want — "Settled" is a placeholder ("request crypto, know when it's settled").
-
----
 
 ## 1. One-liner
 
@@ -229,3 +225,73 @@ gcloud run deploy settled \
 - [ ] README covers all of §12
 - [ ] AI-usage note (§9) with a real caught bug
 - [ ] Submitted within the 48h window
+
+---
+
+## 14. Beyond MVP (v1.1)
+
+> The MVP shipped fast. These additions deepen the *one job* and signal depth (web3, system design, GCP, taste) **without** diluting the focused-product story. Rules: each ships as its own commit, and you re-test the live URL after every one. If something gets risky, drop it — a working demo beats a broken feature.
+
+### Build order (lowest risk first)
+1. Chain-read caching → 2. Confirmation + over/underpayment states → 3. Cloud Scheduler sweep → 4. Basename/ENS resolution → 5. Link unfurl → 6. Polish pass.
+
+---
+
+### 14.1 Cache / rate-limit chain reads
+**Why:** every 6s poll currently hits Alchemy; this protects the free tier and shows production thinking.
+**Acceptance:**
+- [ ] Per-request chain checks are throttled (e.g. don't re-query Alchemy more than once per ~5s for the same request, even under rapid polling).
+- [ ] Cache the last-checked block / result in memory or Firestore; serve cached status between checks.
+- [ ] Once a request is `paid`, no further chain calls are made for it.
+
+### 14.2 Confirmation states + over/underpayment detection
+**Why:** moves past the happy-path binary; shows you understand finality and edge cases.
+**Acceptance:**
+- [ ] Status model becomes `pending → detected (seen, low/0 conf) → confirmed (≥ N blocks)`. N is config (testnet can use 1–2).
+- [ ] If the matched transfer amount ≠ requested `amountRaw`, surface it: `underpaid by X` / `overpaid by X` instead of a false ✅.
+- [ ] UI reflects each state distinctly (e.g. "Detected, confirming…" then "Confirmed").
+
+### 14.3 Cloud Scheduler sweep
+**Why:** closes the documented "lazy-only verification advances only on view" gap; more GCP surface + system-design signal.
+**Acceptance:**
+- [ ] A `POST /api/sweep` endpoint that updates all `pending`/`detected` requests against the chain.
+- [ ] Cloud Scheduler job hits it every 1 min (its minimum cadence).
+- [ ] Endpoint is **protected** — not open to the public internet. Use Scheduler with an OIDC token, or a shared-secret header checked by the handler. Document which.
+- [ ] Lazy on-read verification still works; the sweep is a proactive backup, not a replacement.
+
+### 14.4 Basename / ENS resolution
+**Why:** for a *Base* web3 shop, supporting Base's own identity primitive is a strong "knows the ecosystem" signal. Low risk, high on-brand value.
+**Acceptance:**
+- [ ] Create form accepts a name (`maulana.base.eth` or `name.eth`) **or** a raw `0x` address.
+- [ ] Names resolve to a `0x` address; the resolved address is stored as `recipient` and shown to the user for confirmation ("paying to 0x… resolved from name").
+- [ ] Invalid / unresolvable names show a clear error, not a silent failure.
+
+> **Gotcha to flag for Claude Code:** identity lives on *mainnet* even though payment is on testnet. Resolve `.eth` against **Ethereum mainnet** ENS, and `.base.eth` against **Base mainnet** — not Base Sepolia. Use a separate read-only mainnet RPC (an Alchemy mainnet endpoint) for resolution only. The actual USDC transfer still happens on Base Sepolia.
+
+### 14.5 Link unfurl / OG preview
+**Why:** the product *is* a shareable link, and degen payments live in Telegram/Discord/DMs — a clean unfurl is high-leverage product sense.
+**Acceptance:**
+- [ ] When the `/r?id=<id>` link is shared, the unfurl shows request-specific text, e.g. *"Maulana is requesting 25 USDC — design work."*
+- [ ] (Bonus) A dynamically generated OG image showing amount + label + status.
+
+> **Architecture note for Claude Code:** the frontend is a static export, so it can't render per-request `<meta og:*>` tags on its own. Have the **Go server special-case the `/r` route**: fetch the request by `id`, inject per-request OG/Twitter meta tags into the served HTML, then return it (other routes still serve the static files unchanged). The bonus OG *image* can be a small Go handler that renders an SVG→PNG per request. Don't blindly serve static index.html for `/r` if you want the unfurl.
+
+### 14.6 Taste polish
+**Why:** the JD explicitly grades taste; cheap to win.
+**Acceptance:**
+- [ ] Clean loading / empty / error states everywhere (invalid address, request not found, network error).
+- [ ] Mobile-first layout; QR and copy button work well on a phone.
+- [ ] A subtle, satisfying "paid" confirmation moment (tasteful, not spammy).
+
+---
+
+## 15. Roadmap — deliberately NOT building (document, don't ship)
+
+Listing these in the README shows the same judgment as building them, without the risk or scope-dilution:
+- **Multi-chain / multi-token** — config-driven chain + token registry.
+- **Accounts / creator dashboard** — would trade away the zero-signup value; could be a lightweight "my requests" via browser-stored IDs instead.
+- **Fiat conversion / on-ramp.**
+- **Payment webhooks / email notifications** — so the creator can close the tab.
+- **AI smart-request parsing** — natural language ("ask Andi for 50 for the logo") → label + amount via an LLM. On-brand for an AI-forward shop; left out of v1.1 to avoid an extra dependency, noted as a clear next step.
+
+> When you ship any of §14, move it out of the README's "what's next" and into a short **"Shipped beyond MVP"** note — demonstrates iteration velocity (their "bias to action" value).
