@@ -6,6 +6,7 @@ import (
 	"context"
 	"io/fs"
 	"net/http"
+	"time"
 
 	"paylink/internal/chain"
 	"paylink/internal/config"
@@ -32,11 +33,17 @@ type API struct {
 	Cfg   config.Config
 	Store RequestStore
 	Chain ChainReader
+
+	cache *verifyCache // throttles chain reads; set by NewRouter
 }
 
 // NewRouter builds the application handler. staticFS must be rooted at the
 // frontend's web/out directory (see paylink.StaticFS + fs.Sub in cmd/server).
 func NewRouter(api API, staticFS fs.FS) http.Handler {
+	if api.cache == nil {
+		api.cache = newVerifyCache(5 * time.Second)
+	}
+
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /api/health", health)

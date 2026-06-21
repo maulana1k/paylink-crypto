@@ -119,6 +119,12 @@ func (a API) verify(ctx context.Context, req store.Request) (store.Request, int6
 	if terminal(req.Status) {
 		return req, 0
 	}
+	// Throttle: serve the recent result instead of re-hitting the chain.
+	if a.cache != nil {
+		if e, ok := a.cache.get(req.ID); ok {
+			return e.req, e.currentBlock
+		}
+	}
 
 	currentBlock, err := a.Chain.CurrentBlock(ctx)
 	if err != nil {
@@ -141,6 +147,9 @@ func (a API) verify(ctx context.Context, req store.Request) (store.Request, int6
 	req.TxHash = v.TxHash
 	req.DetectedBlock = v.Block
 	req.DeltaRaw = v.DeltaRaw
+	if a.cache != nil {
+		a.cache.put(req.ID, req, currentBlock)
+	}
 	return req, currentBlock
 }
 
