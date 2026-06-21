@@ -29,6 +29,12 @@ function StatusView() {
   const [data, setData] = useState<RequestData | null>(null);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
+  const [shareUrl, setShareUrl] = useState("");
+
+  useEffect(() => {
+    setShareUrl(window.location.href);
+  }, []);
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -58,6 +64,13 @@ function StatusView() {
     await navigator.clipboard.writeText(data.recipient);
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
+  }
+
+  async function copyLink() {
+    if (!shareUrl) return;
+    await navigator.clipboard.writeText(shareUrl);
+    setLinkCopied(true);
+    setTimeout(() => setLinkCopied(false), 1500);
   }
 
   if (!id) return <Centered>Missing request id.</Centered>;
@@ -99,11 +112,34 @@ function StatusView() {
           </div>
 
           {showQR && (
-            <div className="mt-7 flex justify-center">
-              <div className="rounded-2xl bg-white p-3 shadow-lg shadow-violet-500/10">
-                <QRCodeSVG value={data.eip681Uri} size={184} />
+            <>
+              <div className="mt-7 text-left">
+                <span className="text-xs font-medium uppercase tracking-wider text-[var(--muted)]">
+                  Shareable link
+                </span>
+                <button
+                  onClick={copyLink}
+                  className="mt-1.5 flex w-full items-center justify-between gap-2 rounded-xl border border-violet-400/30 bg-violet-500/[0.06] px-3 py-2.5 text-left font-mono text-xs transition-colors hover:border-violet-400/60"
+                >
+                  <span className="truncate">{shareUrl}</span>
+                  <span className="shrink-0 text-accent">
+                    {linkCopied ? "copied" : "copy link"}
+                  </span>
+                </button>
+                <p className="mt-1.5 text-xs text-[var(--muted)]">
+                  Send this link — it confirms itself on-chain when paid.
+                </p>
               </div>
-            </div>
+
+              <div className="mt-6 flex flex-col items-center">
+                <div className="rounded-2xl bg-white p-3 shadow-lg shadow-violet-500/10">
+                  <QRCodeSVG value={data.eip681Uri} size={184} />
+                </div>
+                <p className="mt-2 text-xs text-[var(--muted)]">
+                  Or scan with a wallet to pay
+                </p>
+              </div>
+            </>
           )}
 
           <div className="mt-7 text-left">
