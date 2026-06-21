@@ -13,8 +13,7 @@ RUN npm run build
 # --- Stage 2: build the Go binary (embedding the export) --------------------
 FROM golang:1.26-alpine AS build
 WORKDIR /app
-# No third-party deps in Phase 0, but keep the standard cacheable layer.
-COPY go.mod ./
+COPY go.mod go.sum ./
 RUN go mod download
 COPY embed.go ./
 COPY cmd ./cmd

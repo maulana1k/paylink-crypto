@@ -7,81 +7,91 @@
 See [`docs/PRD.md`](docs/PRD.md) and [`docs/SYSTEM_DESIGN.md`](docs/SYSTEM_DESIGN.md)
 for the full product and architecture spec.
 
-## Status: Phase 0 — scaffold + hello-world
+## What it does
 
-This is the deployment skeleton only. No payment features yet (no Firestore, no
-Alchemy). It proves the target topology end-to-end: a **single Cloud Run service**
-— one Go binary that serves both the JSON API (`/api/*`) and the embedded
-static-exported Next.js frontend (everything else), same-origin, so there's no
-CORS.
+1. Create a request (label + amount + your address) → get a shareable link + QR.
+2. Share the link. The payer scans the EIP-681 QR; their wallet prefills the USDC transfer.
+3. The status page auto-flips `pending → paid` once the payment lands on-chain — no
+   refreshing a block explorer.
 
-Current surface:
-- `GET /api/health` → `{"ok":true}`
-- `/` and any other route → the embedded SPA (with fallback to `index.html`)
+USDC on **Base Sepolia** (testnet, chainId 84532). No accounts, no fees.
 
 ## Architecture
 
 ```
 Browser ─► Cloud Run (single Go service)
-            ├── /api/*  → Go JSON handlers
+            ├── /api/*  → Go JSON handlers ─► Firestore (requests)
+            │                              └─► Alchemy RPC (Base Sepolia)
             └── /*      → embedded Next.js static export (go:embed)
 ```
 
-The Go binary embeds the built frontend (`web/out`) via `go:embed`, so there is
-one image, one URL, one deploy. The frontend calls the API with **relative
-paths** (`fetch('/api/...')`), same origin — no API base URL, no CORS.
+One Go binary serves both the JSON API and the embedded Next export, same-origin
+(no CORS). One image, one URL, one deploy.
+
+### Two ideas worth calling out
+
+- **Lazy / on-demand verification.** Cloud Run scales to zero, so a background
+  poller would be killed when the instance idles. Instead, `GET /api/requests/{id}`
+  queries the chain *right then* via Alchemy `getAssetTransfers`; the status page
+  polls it every ~6s while pending. Status is computed live from chain whenever
+  someone looks.
+- **Unique-amount matching.** Two requests for "25 USDC" to the same address are
+  indistinguishable on-chain. We append a small random suffix in the low decimals
+  (e.g. `25 → 25.0073`) so an incoming transfer matches by exact amount, no memo
+  needed.
+
+## API
+
+```
+POST /api/requests   { label, amount, recipient } → { id, amount, recipient, chainId, eip681Uri }
+GET  /api/requests/{id}                            → { id, label, amount, recipient, chainId, status, txHash?, eip681Uri }
+```
 
 ## Layout
 
 ```
 embed.go              # //go:embed all:web/out → exposes the built frontend
-cmd/server/main.go    # entrypoint: config, router, graceful shutdown
-internal/config/      # env-driven Config (PORT; chain fields pre-wired for Phase 1)
-internal/httpapi/     # router, /api/health, static SPA handler, middleware, tests
+cmd/server/main.go    # entrypoint: config, Firestore + chain clients, graceful shutdown
+internal/config/      # env-driven Config
+internal/store/       # Request type, nanoid IDs, Firestore persistence
+internal/payments/    # unique-amount + amountRaw (integer math, unit-tested)
+internal/chain/       # Alchemy JSON-RPC reader + EIP-681 URI builder
+internal/httpapi/     # router, handlers, static SPA, middleware, tests
 web/                  # Next.js (App Router, TS, Tailwind) — output: 'export'
-Dockerfile            # two-stage: node build → go build → distroless runtime
-Makefile              # build/run/dev/docker/deploy helpers
 ```
 
 ## Prerequisites
 
-- Go 1.26+
-- Node 20+ / npm
-- Docker (for the container build)
-- gcloud SDK (for deploy)
+- Go 1.26+, Node 20+ / npm, Docker, gcloud SDK
+- An Alchemy API key (Base Sepolia)
+- A GCP project with Firestore (Native mode)
 
 ## Run locally
 
-The frontend must be built before the Go binary, since the binary embeds
-`web/out`. The Makefile enforces this order:
+One-time setup:
 
 ```bash
-make build && make run     # builds web → out/, builds Go, serves http://localhost:8080
+gcloud auth application-default login                 # ADC for Firestore, no key files
+gcloud firestore databases create \
+  --location=asia-southeast1 --type=firestore-native  # once per project
+
+export GCP_PROJECT=paylink-dev
+export ALCHEMY_API_KEY=<your-key>
 ```
 
-Or via Docker (mirrors the Cloud Run build exactly):
+Then, for hot-reload dev (two terminals; `/api` is proxied to the Go server):
 
 ```bash
-make docker
-docker run --rm -p 8080:8080 -e PORT=8080 paylink
-```
-
-Expected at `http://localhost:8080`:
-- `/` → a hello-world page that fetches and shows `{"ok":true}`
-- `/api/health` → `{"ok":true}` (`Content-Type: application/json`)
-- any unknown route → falls back to the SPA `index.html`
-
-## Frontend dev (hot reload)
-
-For iterating on the UI without rebuilding `out/` each change, run the Next dev
-server and the Go API side by side. In dev, `next.config.ts` proxies `/api/*`
-to the Go server, so relative paths still work.
-
-```bash
-make web        # once — so web/out exists to satisfy go:embed
+make web        # once — builds web/out so go:embed is satisfied
 make dev-api    # terminal 1 — Go API on :8080
-make dev-web    # terminal 2 — Next dev on :3000 (/api proxied to :8080)
-# develop at http://localhost:3000
+make dev-web    # terminal 2 — Next dev on :3000
+# open http://localhost:3000
+```
+
+Or run the production binary (serves everything on :8080):
+
+```bash
+make build && make run
 ```
 
 ## Tests
@@ -90,21 +100,42 @@ make dev-web    # terminal 2 — Next dev on :3000 (/api proxied to :8080)
 make test       # go test ./cmd/... ./internal/...
 ```
 
+Handler tests use in-memory fakes for Firestore and the chain, so they don't hit
+the network. `internal/payments` has the mandated 6-decimals unit test.
+
 ## Deploy to Cloud Run
 
 A `Dockerfile` in the repo root means `--source .` builds with it via Cloud Build.
 
 ```bash
 gcloud config set project paylink-dev
-gcloud services enable run.googleapis.com cloudbuild.googleapis.com   # one-time
+gcloud services enable run.googleapis.com cloudbuild.googleapis.com firestore.googleapis.com
 
-make deploy
-# == gcloud run deploy paylink \
-#      --source . --project=paylink-dev --region=asia-southeast1 --allow-unauthenticated
+make deploy ALCHEMY_API_KEY=<your-key>
+# == gcloud run deploy paylink --source . --project=paylink-dev --region=asia-southeast1 \
+#      --allow-unauthenticated \
+#      --set-env-vars=ALCHEMY_API_KEY=…,CHAIN_ID=84532,GCP_PROJECT=paylink-dev
 ```
 
-(Project / region / service are overridable: `make deploy GCP_PROJECT=… REGION=… SERVICE=…`.)
+The Cloud Run runtime service account needs `roles/datastore.user` to access
+Firestore. (For production, prefer Secret Manager over an env-var API key.)
 
-Cloud Build runs the two-stage Dockerfile, pushes the image, and Cloud Run prints
-a `https://paylink-…-as.a.run.app` URL serving the same hello-world page and a
-healthy `/api/health`.
+## AI-usage note: the bug I caught
+
+I had AI write the amount-matching logic and it assumed **18 decimals** (the
+ERC-20 default it sees most), so a `25.0073` request became
+`25007300000000000000` instead of `25007300` — USDC has **6 decimals**. No
+transfer ever matched and status stayed `pending` forever. I caught it by logging
+the raw on-chain `rawContract.value` next to my computed `amountRaw` and seeing
+the magnitude mismatch. The fix: all amount math is integer-only at 6 decimals,
+matched on `rawContract.value` (never the lossy float), and locked down by a unit
+test in `internal/payments/amount_test.go`.
+
+## Assumptions / out of scope (v1)
+
+- Exact-amount matching is enough for the MVP; production would add a real
+  memo/reference to disambiguate identical amounts.
+- Testnet treats the first-seen matching transfer as paid; mainnet would wait N
+  confirmations.
+- Link security relies on unguessable IDs (capability URLs). No accounts.
+- Out of scope: multi-chain/token, notifications, refunds, fiat, confirmation depth.

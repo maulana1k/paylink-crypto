@@ -29,8 +29,10 @@ test: ## Run Go tests (scoped to our packages; avoids web/node_modules)
 docker: ## Build the production container image
 	docker build -t $(SERVICE) .
 
-deploy: ## Deploy to Cloud Run from source
-	gcloud run deploy $(SERVICE) --source . --project=$(GCP_PROJECT) --region=$(REGION) --allow-unauthenticated
+deploy: ## Deploy to Cloud Run from source (pass ALCHEMY_API_KEY=...)
+	gcloud run deploy $(SERVICE) --source . --project=$(GCP_PROJECT) --region=$(REGION) \
+		--allow-unauthenticated \
+		--set-env-vars=ALCHEMY_API_KEY=$(ALCHEMY_API_KEY),CHAIN_ID=84532,GCP_PROJECT=$(GCP_PROJECT)
 
 clean: ## Remove build artifacts
 	rm -rf bin web/out web/.next
