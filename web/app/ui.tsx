@@ -15,7 +15,7 @@ export function BrandMark() {
   return (
     <Link
       href="/"
-      className="text-lg font-bold tracking-tight text-accent"
+      className="text-xl font-bold tracking-tight text-foreground"
     >
       paylink
     </Link>
