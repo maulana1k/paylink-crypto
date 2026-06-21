@@ -1,0 +1,11 @@
+# Build artifacts and deps are rebuilt inside the image.
+web/node_modules
+web/out
+web/.next
+bin
+# VCS / local
+.git
+.gitignore
+# Docs aren't needed in the build context.
+docs
+README.md

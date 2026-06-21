@@ -1,0 +1,15 @@
+# Go build output
+/bin/
+
+# Frontend deps & build artifacts
+web/node_modules/
+web/out/
+web/.next/
+
+# Env / secrets
+*.env
+.env*
+
+# OS / editor junk
+.DS_Store
+*.log

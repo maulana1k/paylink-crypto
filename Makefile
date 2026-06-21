@@ -1,0 +1,36 @@
+# paylink — build/run/deploy helpers.
+# The frontend must be built before any Go build because the binary embeds
+# web/out via go:embed.
+
+GCP_PROJECT ?= paylink-dev
+REGION      ?= asia-southeast1
+SERVICE     ?= paylink
+
+.PHONY: web build run dev-api dev-web test docker deploy clean
+
+web: ## Build the Next.js static export -> web/out
+	cd web && npm install && npm run build
+
+build: web ## Build the Go binary (depends on web/out)
+	go build -o bin/server ./cmd/server
+
+run: build ## Build everything and run the server on :8080
+	./bin/server
+
+dev-api: ## Run the Go API on :8080 (run `make web` once first to satisfy go:embed)
+	go run ./cmd/server
+
+dev-web: ## Run the Next.js dev server on :3000 (proxies /api -> :8080)
+	cd web && npm run dev
+
+test: ## Run Go tests (scoped to our packages; avoids web/node_modules)
+	go test ./cmd/... ./internal/...
+
+docker: ## Build the production container image
+	docker build -t $(SERVICE) .
+
+deploy: ## Deploy to Cloud Run from source
+	gcloud run deploy $(SERVICE) --source . --project=$(GCP_PROJECT) --region=$(REGION) --allow-unauthenticated
+
+clean: ## Remove build artifacts
+	rm -rf bin web/out web/.next
