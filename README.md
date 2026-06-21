@@ -177,8 +177,8 @@ test in `internal/payments/amount_test.go`.
 
 - Exact-amount matching is enough for the MVP; production would add a real
   memo/reference to disambiguate two people owing the identical amount.
-- Testnet treats the first-seen matching transfer as paid; mainnet would wait N
-  block confirmations before flipping status.
+- Confirmation depth is configurable (`CONFIRMATIONS`, default 2 on testnet);
+  mainnet would raise it for stronger finality.
 - The creator supplies their own recipient address; the app doesn't verify
   ownership of it (a typo is the creator's own risk).
 - Link security relies on unguessable IDs (capability URLs). No accounts — that's
@@ -193,11 +193,40 @@ refunds, fiat conversion, invoicing, confirmation-depth handling.
 2. How do you handle two people owing you the exact same amount?
 3. Would you trust an auto-detected ✅, or want a manual "mark as paid" override?
 
-## How I'd know it's working, and what's next
+## Shipped beyond MVP (v1.1)
 
-**Success metric:** the share of requests that reach `paid` *without the creator
-ever opening a block explorer* — that's the whole value proposition.
+After the core loop worked, I deepened the *one job* without diluting the product:
 
-**Next steps:** a Cloud Scheduler `/sweep` so status advances even when nobody's
-looking; an optional email/webhook on payment; mainnet flip (chainId + USDC
-contract + RPC + confirmation depth); and multi-token / multi-chain via config.
+- **Throttled chain reads** — a short in-memory cache so the ~6s status polling doesn't
+  hammer Alchemy; confirmed requests stop hitting the chain entirely.
+- **Confirmation states + over/underpayment** — `pending → detected → confirmed` (N-block
+  finality, configurable), and a wrong amount surfaces `underpaid/overpaid by X` instead of a
+  false ✅. *(Attribution is exact-amount only; over/under is best-effort for the "payer dropped
+  the suffix" case — a real memo solves it for production.)*
+- **Proactive sweep** — `POST /api/sweep` (shared-secret protected) + Cloud Scheduler, so status
+  advances even when nobody's viewing.
+- **ENS names** — pay to `alice.eth` (resolved on Ethereum mainnet, since identity lives on
+  mainnet even though payment is on Base Sepolia) as well as a raw `0x` address.
+- **Link unfurls** — the Go server injects per-request Open Graph / Twitter meta into `/r`, so a
+  shared link previews "Requesting 25 USDC — design work" in Telegram/Discord/DMs.
+- **Taste pass** — clear loading/empty/error states, mobile-friendly QR + copy, a small
+  confirmation moment.
+
+## Roadmap — deliberately not building (yet)
+
+Listing these shows the same judgment as building them, without the scope-dilution:
+
+- **Multi-chain / multi-token** — a config-driven chain + token registry.
+- **Accounts / creator dashboard** — would trade away the zero-signup value; a lightweight
+  browser-stored "my requests" list is the better middle ground.
+- **Fiat conversion / on-ramp.**
+- **Payment webhooks / email** — so the creator can close the tab.
+- **AI smart-request parsing** — natural language ("ask Andi for 50 for the logo") → label +
+  amount via an LLM. On-brand for an AI-forward shop; left out of v1 to avoid the dependency.
+
+## How I'd know it's working
+
+**Success metric:** the share of requests that reach `confirmed` *without the creator
+ever opening a block explorer* — that's the whole value proposition. The mainnet flip
+(chainId + USDC contract + RPC + confirmation depth) is config-only; the rest of "what's
+next" is in the roadmap above.

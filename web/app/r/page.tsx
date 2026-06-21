@@ -83,6 +83,12 @@ function StatusView() {
           {data.amount} <span className="text-lg text-foreground/50">USDC</span>
         </p>
 
+        {data.status === "confirmed" && (
+          <div className="animate-pop mt-4 text-6xl" aria-hidden>
+            ✅
+          </div>
+        )}
+
         <div
           className={`mt-4 inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-medium ${badge.cls}`}
         >
