@@ -27,7 +27,10 @@ export default function Home() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-      router.push(`/r?id=${data.id}`);
+      const from = data.resolvedFrom
+        ? `&from=${encodeURIComponent(data.resolvedFrom)}`
+        : "";
+      router.push(`/r?id=${data.id}${from}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
       setSubmitting(false);
@@ -73,12 +76,12 @@ export default function Home() {
             />
           </Field>
 
-          <Field label="Your receiving address">
+          <Field label="Your receiving address or ENS name">
             <input
               value={recipient}
               onChange={(e) => setRecipient(e.target.value)}
               required
-              placeholder="0x…"
+              placeholder="0x… or alice.eth"
               className={`${inputClass} font-mono`}
             />
           </Field>

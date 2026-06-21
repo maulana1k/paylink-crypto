@@ -27,7 +27,9 @@ type RequestData = {
 };
 
 function StatusView() {
-  const id = useSearchParams().get("id");
+  const params = useSearchParams();
+  const id = params.get("id");
+  const resolvedFrom = params.get("from");
   const [data, setData] = useState<RequestData | null>(null);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
@@ -97,7 +99,7 @@ function StatusView() {
 
         <div className="mt-6 text-left">
           <span className="text-xs font-medium uppercase tracking-wider text-foreground/50">
-            Send to
+            Send to{resolvedFrom ? ` (resolved from ${resolvedFrom})` : ""}
           </span>
           <button
             onClick={copy}

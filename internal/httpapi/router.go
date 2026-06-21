@@ -29,11 +29,17 @@ type ChainReader interface {
 	Transfers(ctx context.Context, recipient, contract string, fromBlock int64) ([]chain.Transfer, error)
 }
 
+// NameResolver resolves an ENS name to a 0x address (satisfied by *chain.ENS).
+type NameResolver interface {
+	Resolve(ctx context.Context, name string) (string, error)
+}
+
 // API holds handler dependencies.
 type API struct {
 	Cfg   config.Config
 	Store RequestStore
 	Chain ChainReader
+	Names NameResolver // optional; nil disables ENS resolution
 
 	cache *verifyCache // throttles chain reads; set by NewRouter
 }

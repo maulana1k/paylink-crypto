@@ -47,6 +47,7 @@ func main() {
 		Cfg:   cfg,
 		Store: store.New(fsClient),
 		Chain: chain.New(cfg),
+		Names: chain.NewENS(cfg.MainnetURL()),
 	}
 
 	srv := &http.Server{

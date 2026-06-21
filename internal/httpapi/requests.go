@@ -3,10 +3,12 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
 
 	"paylink/internal/chain"
@@ -178,16 +180,25 @@ func (a API) toResponse(req store.Request, currentBlock int64) requestResponse {
 	return resp
 }
 
-// resolveRecipient accepts a raw 0x address (returned as-is) — ENS resolution is
-// layered on in a later step.
-func (a API) resolveRecipient(_ context.Context, input string) (addr, resolvedFrom string, err error) {
+// resolveRecipient accepts a raw 0x address (used as-is) or an ENS name (e.g.
+// "alice.eth"), which is resolved on Ethereum mainnet to its 0x address.
+func (a API) resolveRecipient(ctx context.Context, input string) (addr, resolvedFrom string, err error) {
+	input = strings.TrimSpace(input)
 	if addrRe.MatchString(input) {
 		return input, "", nil
 	}
-	return "", "", errResolve
+	if !strings.Contains(input, ".") {
+		return "", "", &apiError{"recipient must be a 0x address or an ENS name"}
+	}
+	if a.Names == nil {
+		return "", "", &apiError{"name resolution is unavailable"}
+	}
+	resolved, rerr := a.Names.Resolve(ctx, input)
+	if rerr != nil {
+		return "", "", &apiError{fmt.Sprintf("could not resolve %q", input)}
+	}
+	return resolved, input, nil
 }
-
-var errResolve = &apiError{"recipient must be a 0x-prefixed 40-hex address"}
 
 type apiError struct{ msg string }
 
