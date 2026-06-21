@@ -58,6 +58,9 @@ func NewRouter(api API, staticFS fs.FS) http.Handler {
 	mux.HandleFunc("GET /api/requests/{id}", api.getRequest)
 	mux.HandleFunc("POST /api/sweep", api.sweep)
 
+	// /r is special-cased to inject per-request unfurl meta tags.
+	mux.Handle("GET /r", api.statusPage(staticFS))
+
 	// Everything else: the static SPA with index.html fallback.
 	mux.Handle("/", spaHandler(staticFS))
 
