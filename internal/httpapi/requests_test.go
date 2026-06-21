@@ -3,12 +3,14 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"math/big"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"testing/fstest"
 
+	"paylink/internal/chain"
 	"paylink/internal/config"
 	"paylink/internal/store"
 )
@@ -16,9 +18,7 @@ import (
 // --- fakes ---
 
 type fakeStore struct {
-	saved    map[string]store.Request
-	paidTx   string
-	failNext bool
+	saved map[string]store.Request
 }
 
 func newFakeStore() *fakeStore { return &fakeStore{saved: map[string]store.Request{}} }
@@ -34,33 +34,29 @@ func (f *fakeStore) Get(_ context.Context, id string) (store.Request, error) {
 	}
 	return r, nil
 }
-func (f *fakeStore) MarkPaid(_ context.Context, id, txHash string) error {
+func (f *fakeStore) UpdateVerification(_ context.Context, id, status, txHash string, detectedBlock int64, deltaRaw string) error {
 	r := f.saved[id]
-	r.Status = store.StatusPaid
-	r.TxHash = txHash
+	r.Status, r.TxHash, r.DetectedBlock, r.DeltaRaw = status, txHash, detectedBlock, deltaRaw
 	f.saved[id] = r
-	f.paidTx = txHash
 	return nil
 }
 
 type fakeChain struct {
-	block   int64
-	matchTx string // non-empty → FindTransfer reports a match
+	block     int64
+	transfers []chain.Transfer
 }
 
 func (f *fakeChain) CurrentBlock(context.Context) (int64, error) { return f.block, nil }
-func (f *fakeChain) FindTransfer(_ context.Context, _, _ string, _ int64, _ string) (string, bool, error) {
-	if f.matchTx == "" {
-		return "", false, nil
-	}
-	return f.matchTx, true, nil
+func (f *fakeChain) Transfers(context.Context, string, string, int64) ([]chain.Transfer, error) {
+	return f.transfers, nil
 }
 
 func testAPI(st RequestStore, ch ChainReader) API {
 	return API{
 		Cfg: config.Config{
-			ChainID:      "84532",
-			USDCContract: "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+			ChainID:       "84532",
+			USDCContract:  "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+			Confirmations: 1,
 		},
 		Store: st,
 		Chain: ch,
@@ -112,13 +108,18 @@ func TestCreateRequest_BadAddress(t *testing.T) {
 	}
 }
 
-func TestGetRequest_FlipsToPaid(t *testing.T) {
+func TestGetRequest_FlipsToConfirmed(t *testing.T) {
 	st := newFakeStore()
 	st.saved["abc"] = store.Request{
 		ID: "abc", Recipient: "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
 		AmountRaw: "25007300", Status: store.StatusPending, ChainID: 84532,
 	}
-	ch := &fakeChain{matchTx: "0xdeadbeef"}
+	ch := &fakeChain{
+		block: 100,
+		transfers: []chain.Transfer{
+			{Hash: "0xdeadbeef", Block: 100, ValueRaw: big.NewInt(25007300)},
+		},
+	}
 	srv := httptest.NewServer(NewRouter(testAPI(st, ch), testStaticFS()))
 	defer srv.Close()
 
@@ -129,11 +130,11 @@ func TestGetRequest_FlipsToPaid(t *testing.T) {
 	defer res.Body.Close()
 	var out requestResponse
 	json.NewDecoder(res.Body).Decode(&out)
-	if out.Status != store.StatusPaid || out.TxHash != "0xdeadbeef" {
-		t.Fatalf("got status=%q tx=%q, want paid/0xdeadbeef", out.Status, out.TxHash)
+	if out.Status != store.StatusConfirmed || out.TxHash != "0xdeadbeef" {
+		t.Fatalf("got status=%q tx=%q, want confirmed/0xdeadbeef", out.Status, out.TxHash)
 	}
-	if st.saved["abc"].Status != store.StatusPaid {
-		t.Error("store not updated to paid")
+	if st.saved["abc"].Status != store.StatusConfirmed {
+		t.Error("store not updated to confirmed")
 	}
 }
 

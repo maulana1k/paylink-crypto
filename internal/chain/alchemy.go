@@ -77,24 +77,26 @@ func (c *Client) CurrentBlock(ctx context.Context) (int64, error) {
 	return parseHexInt(hexBlock)
 }
 
+// Transfer is one ERC-20 transfer to the recipient. ValueRaw is the EXACT
+// base-unit amount (from rawContract.value) — never the lossy float field.
+type Transfer struct {
+	Hash     string
+	Block    int64
+	ValueRaw *big.Int
+}
+
 type assetTransfer struct {
 	Hash        string `json:"hash"`
+	BlockNum    string `json:"blockNum"` // hex
 	RawContract struct {
 		Value string `json:"value"` // hex base units — EXACT (never use the float "value")
 	} `json:"rawContract"`
 }
 
-// FindTransfer looks for an ERC-20 transfer to recipient of the given contract,
-// from fromBlock onward, whose raw on-chain value exactly equals amountRaw
-// (decimal base-unit string). Returns the tx hash of the first match.
-//
-// Matching is done on rawContract.value as a big.Int — never the lossy float.
-func (c *Client) FindTransfer(ctx context.Context, recipient, contract string, fromBlock int64, amountRaw string) (string, bool, error) {
-	want, ok := new(big.Int).SetString(amountRaw, 10)
-	if !ok {
-		return "", false, fmt.Errorf("invalid amountRaw %q", amountRaw)
-	}
-
+// Transfers returns every ERC-20 transfer of the given contract to recipient
+// from fromBlock onward. Matching/attribution is the caller's job (see
+// payments.Verify) — this is a pure fetch.
+func (c *Client) Transfers(ctx context.Context, recipient, contract string, fromBlock int64) ([]Transfer, error) {
 	params := []any{map[string]any{
 		"fromBlock":         toHex(fromBlock),
 		"toBlock":           "latest",
@@ -110,19 +112,19 @@ func (c *Client) FindTransfer(ctx context.Context, recipient, contract string, f
 		Transfers []assetTransfer `json:"transfers"`
 	}
 	if err := c.call(ctx, "alchemy_getAssetTransfers", params, &result); err != nil {
-		return "", false, err
+		return nil, err
 	}
 
+	out := make([]Transfer, 0, len(result.Transfers))
 	for _, t := range result.Transfers {
-		got, ok := new(big.Int).SetString(strings.TrimPrefix(t.RawContract.Value, "0x"), 16)
+		val, ok := new(big.Int).SetString(strings.TrimPrefix(t.RawContract.Value, "0x"), 16)
 		if !ok {
 			continue
 		}
-		if got.Cmp(want) == 0 {
-			return t.Hash, true, nil
-		}
+		block, _ := parseHexInt(t.BlockNum)
+		out = append(out, Transfer{Hash: t.Hash, Block: block, ValueRaw: val})
 	}
-	return "", false, nil
+	return out, nil
 }
 
 func toHex(n int64) string { return fmt.Sprintf("0x%x", n) }

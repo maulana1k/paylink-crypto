@@ -5,14 +5,24 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 
+type Status =
+  | "pending"
+  | "detected"
+  | "confirmed"
+  | "underpaid"
+  | "overpaid";
+
 type RequestData = {
   id: string;
   label?: string;
   amount: string;
   recipient: string;
   chainId: number;
-  status: "pending" | "paid";
+  status: Status;
   txHash?: string;
+  confirmations?: number;
+  confirmationsRequired?: number;
+  delta?: string;
   eip681Uri: string;
 };
 
@@ -40,7 +50,9 @@ function StatusView() {
   }, [load]);
 
   useEffect(() => {
-    if (!data || data.status === "paid") return;
+    // Keep polling while we're still waiting on the chain.
+    if (!data || (data.status !== "pending" && data.status !== "detected"))
+      return;
     const t = setInterval(load, 6000);
     return () => clearInterval(t);
   }, [data, load]);
@@ -56,7 +68,8 @@ function StatusView() {
   if (error) return <Centered>⚠️ {error}</Centered>;
   if (!data) return <Centered>Loading…</Centered>;
 
-  const paid = data.status === "paid";
+  const badge = statusBadge(data);
+  const showQR = data.status === "pending";
 
   return (
     <main className="flex flex-1 items-center justify-center p-6">
@@ -69,16 +82,12 @@ function StatusView() {
         </p>
 
         <div
-          className={`mt-4 inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-medium ${
-            paid
-              ? "bg-green-500/10 text-green-700 dark:text-green-400"
-              : "bg-amber-500/10 text-amber-700 dark:text-amber-400"
-          }`}
+          className={`mt-4 inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-medium ${badge.cls}`}
         >
-          {paid ? "✅ Paid" : "⏳ Waiting for payment…"}
+          {badge.text}
         </div>
 
-        {!paid && (
+        {showQR && (
           <div className="mt-6 flex justify-center">
             <div className="rounded-xl bg-white p-3">
               <QRCodeSVG value={data.eip681Uri} size={180} />
@@ -101,7 +110,7 @@ function StatusView() {
           </button>
         </div>
 
-        {paid && data.txHash && (
+        {data.txHash && (
           <a
             href={`https://sepolia.basescan.org/tx/${data.txHash}`}
             target="_blank"
@@ -120,6 +129,29 @@ function StatusView() {
       </div>
     </main>
   );
+}
+
+function statusBadge(d: RequestData): { text: string; cls: string } {
+  const green = "bg-green-500/10 text-green-700 dark:text-green-400";
+  const amber = "bg-amber-500/10 text-amber-700 dark:text-amber-400";
+  const red = "bg-red-500/10 text-red-700 dark:text-red-400";
+  switch (d.status) {
+    case "confirmed":
+      return { text: "✅ Confirmed", cls: green };
+    case "detected":
+      return {
+        text: `🔎 Detected, confirming (${d.confirmations ?? 0}/${
+          d.confirmationsRequired ?? 1
+        })`,
+        cls: amber,
+      };
+    case "underpaid":
+      return { text: `⚠️ Underpaid by ${d.delta?.replace("-", "")} USDC`, cls: red };
+    case "overpaid":
+      return { text: `⚠️ Overpaid by ${d.delta} USDC`, cls: red };
+    default:
+      return { text: "⏳ Waiting for payment…", cls: amber };
+  }
 }
 
 function Centered({ children }: { children: React.ReactNode }) {

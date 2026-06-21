@@ -46,11 +46,13 @@ func (s *Store) Get(ctx context.Context, id string) (Request, error) {
 	return r, nil
 }
 
-// MarkPaid flips a request to paid and records the matching transaction hash.
-func (s *Store) MarkPaid(ctx context.Context, id, txHash string) error {
+// UpdateVerification persists the result of an on-chain verification.
+func (s *Store) UpdateVerification(ctx context.Context, id, status, txHash string, detectedBlock int64, deltaRaw string) error {
 	_, err := s.client.Collection(collection).Doc(id).Update(ctx, []firestore.Update{
-		{Path: "status", Value: StatusPaid},
+		{Path: "status", Value: status},
 		{Path: "txHash", Value: txHash},
+		{Path: "detectedBlock", Value: detectedBlock},
+		{Path: "deltaRaw", Value: deltaRaw},
 	})
 	return err
 }

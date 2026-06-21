@@ -25,9 +25,28 @@ const microPerUSDC = 1_000_000 // 10^6
 func UniqueAmount(baseUSDC int64) (display, amountRaw string) {
 	// suffix r in [1,9999] occupies the lowest 4 fractional digits (r*100 in
 	// micro-units → 0.000100 .. 0.999900), leaving the integer part untouched.
-	r := randInt(9999) + 1
+	// randInt(9998) is [0,9998]; +1 → [1,9999] (never 10000, which would carry).
+	r := randInt(9998) + 1
 	raw := baseUSDC*microPerUSDC + int64(r)*100
 	return formatMicros(raw), strconv.FormatInt(raw, 10)
+}
+
+// FormatBaseUnits renders a base-unit integer string (possibly negative) as a
+// human USDC decimal, e.g. "7300" → "0.0073", "-500000" → "-0.5".
+func FormatBaseUnits(raw string) string {
+	n, ok := new(big.Int).SetString(raw, 10)
+	if !ok {
+		return raw
+	}
+	neg := n.Sign() < 0
+	if neg {
+		n.Neg(n)
+	}
+	s := formatMicros(n.Int64())
+	if neg {
+		return "-" + s
+	}
+	return s
 }
 
 // formatMicros renders a base-unit (10^-6) integer as a decimal string with

@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"net/http"
 
+	"paylink/internal/chain"
 	"paylink/internal/config"
 	"paylink/internal/store"
 )
@@ -16,14 +17,14 @@ import (
 type RequestStore interface {
 	Create(ctx context.Context, r store.Request) error
 	Get(ctx context.Context, id string) (store.Request, error)
-	MarkPaid(ctx context.Context, id, txHash string) error
+	UpdateVerification(ctx context.Context, id, status, txHash string, detectedBlock int64, deltaRaw string) error
 }
 
 // ChainReader is the on-chain behavior the handlers need (satisfied by
 // *chain.Client; a fake is used in tests).
 type ChainReader interface {
 	CurrentBlock(ctx context.Context) (int64, error)
-	FindTransfer(ctx context.Context, recipient, contract string, fromBlock int64, amountRaw string) (txHash string, found bool, err error)
+	Transfers(ctx context.Context, recipient, contract string, fromBlock int64) ([]chain.Transfer, error)
 }
 
 // API holds handler dependencies.

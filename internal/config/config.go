@@ -1,7 +1,10 @@
 // Package config loads runtime configuration from environment variables.
 package config
 
-import "os"
+import (
+	"os"
+	"strconv"
+)
 
 // Config holds runtime settings.
 type Config struct {
@@ -11,6 +14,8 @@ type Config struct {
 	ChainID       string // EVM chain id, e.g. "84532" (Base Sepolia)
 	AlchemyAPIKey string // Alchemy API key for chain reads
 	USDCContract  string // USDC token contract on the active chain
+	Confirmations int64  // blocks required before a payment is "confirmed"
+	SweepToken    string // shared secret protecting POST /api/sweep ("" = disabled)
 }
 
 // Load reads configuration from the environment, applying Base Sepolia
@@ -22,12 +27,27 @@ func Load() Config {
 		ChainID:       getenv("CHAIN_ID", "84532"),
 		AlchemyAPIKey: os.Getenv("ALCHEMY_API_KEY"),
 		USDCContract:  getenv("USDC_CONTRACT", "0x036CbD53842c5426634e7929541eC2318f3dCF7e"),
+		Confirmations: atoi(getenv("CONFIRMATIONS", "2"), 2),
+		SweepToken:    os.Getenv("SWEEP_TOKEN"),
 	}
 }
 
 // AlchemyBaseURL is the Base Sepolia JSON-RPC endpoint for the configured key.
 func (c Config) AlchemyBaseURL() string {
 	return "https://base-sepolia.g.alchemy.com/v2/" + c.AlchemyAPIKey
+}
+
+// MainnetURL is the Ethereum mainnet JSON-RPC endpoint, used for ENS resolution
+// only (identity lives on mainnet even though payments are on Base Sepolia).
+func (c Config) MainnetURL() string {
+	return "https://eth-mainnet.g.alchemy.com/v2/" + c.AlchemyAPIKey
+}
+
+func atoi(s string, fallback int64) int64 {
+	if n, err := strconv.ParseInt(s, 10, 64); err == nil {
+		return n
+	}
+	return fallback
 }
 
 func getenv(key, fallback string) string {
