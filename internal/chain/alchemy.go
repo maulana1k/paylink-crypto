@@ -1,0 +1,136 @@
+// Package chain reads the blockchain via Alchemy's JSON-RPC API.
+package chain
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"math/big"
+	"net/http"
+	"strings"
+	"time"
+
+	"paylink/internal/config"
+)
+
+// Client is a minimal Alchemy JSON-RPC client (read-only).
+type Client struct {
+	url  string
+	http *http.Client
+}
+
+// New builds a chain client for the configured Alchemy endpoint.
+func New(cfg config.Config) *Client {
+	return &Client{
+		url:  cfg.AlchemyBaseURL(),
+		http: &http.Client{Timeout: 15 * time.Second},
+	}
+}
+
+type rpcRequest struct {
+	JSONRPC string `json:"jsonrpc"`
+	ID      int    `json:"id"`
+	Method  string `json:"method"`
+	Params  []any  `json:"params"`
+}
+
+type rpcError struct {
+	Code    int    `json:"code"`
+	Message string `json:"message"`
+}
+
+// call performs a JSON-RPC request and unmarshals result into out.
+func (c *Client) call(ctx context.Context, method string, params []any, out any) error {
+	body, _ := json.Marshal(rpcRequest{JSONRPC: "2.0", ID: 1, Method: method, Params: params})
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.url, bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	var envelope struct {
+		Result json.RawMessage `json:"result"`
+		Error  *rpcError       `json:"error"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&envelope); err != nil {
+		return fmt.Errorf("decode %s response: %w", method, err)
+	}
+	if envelope.Error != nil {
+		return fmt.Errorf("%s rpc error %d: %s", method, envelope.Error.Code, envelope.Error.Message)
+	}
+	return json.Unmarshal(envelope.Result, out)
+}
+
+// CurrentBlock returns the latest block number.
+func (c *Client) CurrentBlock(ctx context.Context) (int64, error) {
+	var hexBlock string
+	if err := c.call(ctx, "eth_blockNumber", []any{}, &hexBlock); err != nil {
+		return 0, err
+	}
+	return parseHexInt(hexBlock)
+}
+
+type assetTransfer struct {
+	Hash        string `json:"hash"`
+	RawContract struct {
+		Value string `json:"value"` // hex base units — EXACT (never use the float "value")
+	} `json:"rawContract"`
+}
+
+// FindTransfer looks for an ERC-20 transfer to recipient of the given contract,
+// from fromBlock onward, whose raw on-chain value exactly equals amountRaw
+// (decimal base-unit string). Returns the tx hash of the first match.
+//
+// Matching is done on rawContract.value as a big.Int — never the lossy float.
+func (c *Client) FindTransfer(ctx context.Context, recipient, contract string, fromBlock int64, amountRaw string) (string, bool, error) {
+	want, ok := new(big.Int).SetString(amountRaw, 10)
+	if !ok {
+		return "", false, fmt.Errorf("invalid amountRaw %q", amountRaw)
+	}
+
+	params := []any{map[string]any{
+		"fromBlock":         toHex(fromBlock),
+		"toBlock":           "latest",
+		"toAddress":         recipient,
+		"contractAddresses": []string{contract},
+		"category":          []string{"erc20"},
+		"withMetadata":      false,
+		"excludeZeroValue":  true,
+		"order":             "asc",
+	}}
+
+	var result struct {
+		Transfers []assetTransfer `json:"transfers"`
+	}
+	if err := c.call(ctx, "alchemy_getAssetTransfers", params, &result); err != nil {
+		return "", false, err
+	}
+
+	for _, t := range result.Transfers {
+		got, ok := new(big.Int).SetString(strings.TrimPrefix(t.RawContract.Value, "0x"), 16)
+		if !ok {
+			continue
+		}
+		if got.Cmp(want) == 0 {
+			return t.Hash, true, nil
+		}
+	}
+	return "", false, nil
+}
+
+func toHex(n int64) string { return fmt.Sprintf("0x%x", n) }
+
+func parseHexInt(s string) (int64, error) {
+	n, ok := new(big.Int).SetString(strings.TrimPrefix(s, "0x"), 16)
+	if !ok {
+		return 0, fmt.Errorf("invalid hex int %q", s)
+	}
+	return n.Int64(), nil
+}

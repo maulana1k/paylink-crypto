@@ -1,0 +1,56 @@
+package store
+
+import (
+	"context"
+	"errors"
+
+	"cloud.google.com/go/firestore"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+)
+
+// ErrNotFound is returned by Get when no request exists for the given id.
+var ErrNotFound = errors.New("request not found")
+
+const collection = "requests"
+
+// Store persists payment requests in Firestore.
+type Store struct {
+	client *firestore.Client
+}
+
+// New wraps a Firestore client.
+func New(client *firestore.Client) *Store {
+	return &Store{client: client}
+}
+
+// Create writes a new request under its ID.
+func (s *Store) Create(ctx context.Context, r Request) error {
+	_, err := s.client.Collection(collection).Doc(r.ID).Set(ctx, r)
+	return err
+}
+
+// Get loads a request by ID, returning ErrNotFound if it doesn't exist.
+func (s *Store) Get(ctx context.Context, id string) (Request, error) {
+	snap, err := s.client.Collection(collection).Doc(id).Get(ctx)
+	if err != nil {
+		if status.Code(err) == codes.NotFound {
+			return Request{}, ErrNotFound
+		}
+		return Request{}, err
+	}
+	var r Request
+	if err := snap.DataTo(&r); err != nil {
+		return Request{}, err
+	}
+	return r, nil
+}
+
+// MarkPaid flips a request to paid and records the matching transaction hash.
+func (s *Store) MarkPaid(ctx context.Context, id, txHash string) error {
+	_, err := s.client.Collection(collection).Doc(id).Update(ctx, []firestore.Update{
+		{Path: "status", Value: StatusPaid},
+		{Path: "txHash", Value: txHash},
+	})
+	return err
+}
