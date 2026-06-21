@@ -143,6 +143,25 @@ make deploy ALCHEMY_API_KEY=<your-key>
 The Cloud Run runtime service account needs `roles/datastore.user` to access
 Firestore. (For production, prefer Secret Manager over an env-var API key.)
 
+### Proactive sweep (optional)
+
+Lazy verification only advances a request when someone views it. A `POST /api/sweep`
+endpoint re-checks every non-terminal request so status moves even with nobody
+watching. It's protected by a shared secret (`SWEEP_TOKEN`) and disabled when that
+env var is empty. Wire it to Cloud Scheduler (1-min cadence, its minimum):
+
+```bash
+make deploy ALCHEMY_API_KEY=<key> SWEEP_TOKEN=<token>
+
+gcloud scheduler jobs create http paylink-sweep \
+  --location=asia-southeast1 --schedule="* * * * *" \
+  --uri=https://<service-url>/api/sweep --http-method=POST \
+  --headers=X-Sweep-Token=<token>
+```
+
+For production, prefer an OIDC token (`--oidc-service-account-email`) over a shared
+secret. Lazy on-read verification still works; the sweep is just a backup.
+
 ## AI-usage note: the bug I caught
 
 I had AI write the amount-matching logic and it assumed **18 decimals** (the

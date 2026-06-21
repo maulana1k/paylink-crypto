@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"cloud.google.com/go/firestore"
+	"google.golang.org/api/iterator"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -44,6 +45,31 @@ func (s *Store) Get(ctx context.Context, id string) (Request, error) {
 		return Request{}, err
 	}
 	return r, nil
+}
+
+// ListUnsettled returns all requests that aren't in a terminal state, for the
+// proactive sweep.
+func (s *Store) ListUnsettled(ctx context.Context) ([]Request, error) {
+	statuses := []string{StatusPending, StatusDetected, StatusUnderpaid, StatusOverpaid}
+	it := s.client.Collection(collection).Where("status", "in", statuses).Documents(ctx)
+	defer it.Stop()
+
+	var out []Request
+	for {
+		snap, err := it.Next()
+		if err == iterator.Done {
+			break
+		}
+		if err != nil {
+			return nil, err
+		}
+		var r Request
+		if err := snap.DataTo(&r); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, nil
 }
 
 // UpdateVerification persists the result of an on-chain verification.

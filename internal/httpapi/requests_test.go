@@ -34,6 +34,15 @@ func (f *fakeStore) Get(_ context.Context, id string) (store.Request, error) {
 	}
 	return r, nil
 }
+func (f *fakeStore) ListUnsettled(context.Context) ([]store.Request, error) {
+	var out []store.Request
+	for _, r := range f.saved {
+		if r.Status != store.StatusConfirmed {
+			out = append(out, r)
+		}
+	}
+	return out, nil
+}
 func (f *fakeStore) UpdateVerification(_ context.Context, id, status, txHash string, detectedBlock int64, deltaRaw string) error {
 	r := f.saved[id]
 	r.Status, r.TxHash, r.DetectedBlock, r.DeltaRaw = status, txHash, detectedBlock, deltaRaw
@@ -135,6 +144,40 @@ func TestGetRequest_FlipsToConfirmed(t *testing.T) {
 	}
 	if st.saved["abc"].Status != store.StatusConfirmed {
 		t.Error("store not updated to confirmed")
+	}
+}
+
+func TestSweep_Auth(t *testing.T) {
+	st := newFakeStore()
+	api := testAPI(st, &fakeChain{block: 100})
+	api.Cfg.SweepToken = "secret"
+	srv := httptest.NewServer(NewRouter(api, testStaticFS()))
+	defer srv.Close()
+
+	// No token → 403.
+	res, _ := http.Post(srv.URL+"/api/sweep", "application/json", nil)
+	if res.StatusCode != http.StatusForbidden {
+		t.Fatalf("no-token status = %d, want 403", res.StatusCode)
+	}
+
+	// Correct token → 200.
+	req, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/sweep", nil)
+	req.Header.Set("X-Sweep-Token", "secret")
+	res2, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res2.StatusCode != http.StatusOK {
+		t.Fatalf("token status = %d, want 200", res2.StatusCode)
+	}
+}
+
+func TestSweep_Disabled(t *testing.T) {
+	srv := httptest.NewServer(NewRouter(testAPI(newFakeStore(), &fakeChain{}), testStaticFS()))
+	defer srv.Close()
+	res, _ := http.Post(srv.URL+"/api/sweep", "application/json", nil)
+	if res.StatusCode != http.StatusServiceUnavailable {
+		t.Fatalf("disabled status = %d, want 503", res.StatusCode)
 	}
 }
 

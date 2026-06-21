@@ -18,6 +18,7 @@ import (
 type RequestStore interface {
 	Create(ctx context.Context, r store.Request) error
 	Get(ctx context.Context, id string) (store.Request, error)
+	ListUnsettled(ctx context.Context) ([]store.Request, error)
 	UpdateVerification(ctx context.Context, id, status, txHash string, detectedBlock int64, deltaRaw string) error
 }
 
@@ -49,6 +50,7 @@ func NewRouter(api API, staticFS fs.FS) http.Handler {
 	mux.HandleFunc("GET /api/health", health)
 	mux.HandleFunc("POST /api/requests", api.createRequest)
 	mux.HandleFunc("GET /api/requests/{id}", api.getRequest)
+	mux.HandleFunc("POST /api/sweep", api.sweep)
 
 	// Everything else: the static SPA with index.html fallback.
 	mux.Handle("/", spaHandler(staticFS))
