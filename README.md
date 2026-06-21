@@ -4,6 +4,8 @@
 > payment via a shareable link and automatically detect when it's been paid,
 > verified directly against the blockchain.
 
+**▶ Live demo:** https://paylink-183820388674.asia-southeast1.run.app
+
 See [`docs/PRD.md`](docs/PRD.md) and [`docs/SYSTEM_DESIGN.md`](docs/SYSTEM_DESIGN.md)
 for the full product and architecture spec.
 
@@ -15,6 +17,27 @@ for the full product and architecture spec.
    refreshing a block explorer.
 
 USDC on **Base Sepolia** (testnet, chainId 84532). No accounts, no fees.
+
+## Why it exists
+
+- **Who it's for:** crypto freelancers and anyone receiving USDC who currently
+  confirms a payment by pasting their address in a DM and then babysitting a block
+  explorer.
+- **The one job:** turn *"did they pay me yet?"* from manually refreshing Basescan
+  into an automatic ✅.
+- **What's out there / why build it anyway:** Request Finance and Coinbase Commerce
+  solve this but are heavy — accounts, KYC, fees, dashboards. Sending crypto is a
+  solved problem; *confirming receipt* without all that ceremony isn't. paylink is
+  link-and-go: no signup, no fees, open and done.
+
+## Try it (testnet)
+
+1. Open the [live demo](https://paylink-183820388674.asia-southeast1.run.app) and
+   create a request with **your own** Base Sepolia wallet address as the recipient.
+2. Grab test USDC from the [Circle faucet](https://faucet.circle.com) (select Base
+   Sepolia) and a little Base Sepolia ETH for gas.
+3. Send the **exact displayed amount** (e.g. `1.0671`) to the address shown.
+4. Watch the status page flip ⏳ → ✅ within ~6s, with a link to the transaction.
 
 ## Architecture
 
@@ -131,11 +154,31 @@ the magnitude mismatch. The fix: all amount math is integer-only at 6 decimals,
 matched on `rawContract.value` (never the lossy float), and locked down by a unit
 test in `internal/payments/amount_test.go`.
 
-## Assumptions / out of scope (v1)
+## Assumptions / where I didn't have answers
 
 - Exact-amount matching is enough for the MVP; production would add a real
-  memo/reference to disambiguate identical amounts.
+  memo/reference to disambiguate two people owing the identical amount.
 - Testnet treats the first-seen matching transfer as paid; mainnet would wait N
-  confirmations.
-- Link security relies on unguessable IDs (capability URLs). No accounts.
-- Out of scope: multi-chain/token, notifications, refunds, fiat, confirmation depth.
+  block confirmations before flipping status.
+- The creator supplies their own recipient address; the app doesn't verify
+  ownership of it (a typo is the creator's own risk).
+- Link security relies on unguessable IDs (capability URLs). No accounts — that's
+  the point.
+
+**Out of scope (v1):** multi-chain / multi-token, accounts/login, notifications,
+refunds, fiat conversion, invoicing, confirmation-depth handling.
+
+## Three questions I'd ask a real user
+
+1. Do you reuse one receiving address, or want a fresh one per request?
+2. How do you handle two people owing you the exact same amount?
+3. Would you trust an auto-detected ✅, or want a manual "mark as paid" override?
+
+## How I'd know it's working, and what's next
+
+**Success metric:** the share of requests that reach `paid` *without the creator
+ever opening a block explorer* — that's the whole value proposition.
+
+**Next steps:** a Cloud Scheduler `/sweep` so status advances even when nobody's
+looking; an optional email/webhook on payment; mainnet flip (chainId + USDC
+contract + RPC + confirmation depth); and multi-token / multi-chain via config.
