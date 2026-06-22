@@ -4,6 +4,7 @@ package config
 import (
 	"os"
 	"strconv"
+	"strings"
 )
 
 // Config holds runtime settings.
@@ -23,12 +24,12 @@ type Config struct {
 func Load() Config {
 	return Config{
 		Port:          getenv("PORT", "8080"),
-		ProjectID:     os.Getenv("GCP_PROJECT"),
+		ProjectID:     env("GCP_PROJECT"),
 		ChainID:       getenv("CHAIN_ID", "84532"),
-		AlchemyAPIKey: os.Getenv("ALCHEMY_API_KEY"),
+		AlchemyAPIKey: env("ALCHEMY_API_KEY"),
 		USDCContract:  getenv("USDC_CONTRACT", "0x036CbD53842c5426634e7929541eC2318f3dCF7e"),
 		Confirmations: atoi(getenv("CONFIRMATIONS", "2"), 2),
-		SweepToken:    os.Getenv("SWEEP_TOKEN"),
+		SweepToken:    env("SWEEP_TOKEN"),
 	}
 }
 
@@ -50,8 +51,14 @@ func atoi(s string, fallback int64) int64 {
 	return fallback
 }
 
+// env reads an environment variable, trimming surrounding whitespace so a stray
+// space (e.g. GCP_PROJECT=" ") can't defeat the empty-value fallbacks downstream.
+func env(key string) string {
+	return strings.TrimSpace(os.Getenv(key))
+}
+
 func getenv(key, fallback string) string {
-	if v := os.Getenv(key); v != "" {
+	if v := env(key); v != "" {
 		return v
 	}
 	return fallback
