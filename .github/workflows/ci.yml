@@ -19,6 +19,11 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+      - name: Stub embedded frontend
+        # web/out is gitignored; the Go tests use in-memory fakes, so a
+        # placeholder is enough to satisfy go:embed. The real export is built
+        # and embedded in the Web job and the Docker build.
+        run: mkdir -p web/out && echo '<!doctype html>' > web/out/index.html
       - name: gofmt
         run: |
           unformatted=$(gofmt -l cmd internal)
