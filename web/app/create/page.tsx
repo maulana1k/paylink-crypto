@@ -1,9 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { BrandMark, NetworkPill } from "../ui";
-import SpotlightCard from "../../components/reactbits/SpotlightCard";
+import { ArrowRightUp } from "@solar-icons/react";
 
 export default function CreatePage() {
   const router = useRouter();
@@ -40,89 +40,101 @@ export default function CreatePage() {
   }
 
   return (
-    <div className="flex flex-1 flex-col">
-      <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-6 py-5">
-        <BrandMark />
-        <NetworkPill />
-      </header>
+    <div className="flex flex-1 flex-col lg:flex-row">
+      {/* Left — form (light) */}
+      <main className="flex w-full items-center justify-center px-8 py-16 lg:flex-1 lg:px-16">
+        <form onSubmit={onSubmit} className="w-full max-w-md space-y-7">
+          <Field label="WHAT'S IT FOR?">
+            <input
+              value={label}
+              onChange={(e) => setLabel(e.target.value)}
+              required
+              placeholder="design work"
+              className="input"
+            />
+          </Field>
 
-      <main className="flex flex-1 items-center justify-center p-6">
-        <div className="w-full max-w-md">
-          <header className="mb-8 text-center">
-            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-              New payment request
-            </h1>
-            <p className="mt-2 text-sm text-[var(--muted)]">
-              Request USDC. Know the second it&apos;s paid.
-            </p>
-          </header>
+          <Field label="AMOUNT (USDC)">
+            <input
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              required
+              type="number"
+              min="1"
+              step="1"
+              placeholder="25"
+              className="input"
+            />
+          </Field>
 
-          <SpotlightCard
-            spotlightColor="rgba(109,40,217,0.12)"
-            className="glass rounded-3xl p-6"
+          <Field label="RECEIVING ADDRESS OR ENS NAME">
+            <input
+              value={recipient}
+              onChange={(e) => setRecipient(e.target.value)}
+              required
+              placeholder="0x… or alice.eth"
+              className="input"
+            />
+          </Field>
+
+          {error && <p className="text-sm text-[var(--down)]">{error}</p>}
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="btn w-full justify-center"
           >
-            <form onSubmit={onSubmit} className="space-y-5">
-            <Field label="What's it for?">
-              <input
-                value={label}
-                onChange={(e) => setLabel(e.target.value)}
-                required
-                placeholder="design work"
-                className={inputClass}
-              />
-            </Field>
+            {submitting ? "Creating…" : "Create payment link"}
+            <span className="btn__key" aria-hidden>
+              <ArrowRightUp size={16} weight="Linear" />
+            </span>
+          </button>
 
-            <Field label="Amount (USDC)">
-              <input
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                required
-                type="number"
-                min="1"
-                step="1"
-                placeholder="25"
-                className={`${inputClass} font-mono`}
-              />
-            </Field>
+          <p className="text-center text-xs text-muted">
+            paylink never holds funds. It only watches the chain.
+          </p>
+        </form>
+      </main>
 
-            <Field label="Receiving address or ENS name">
-              <input
-                value={recipient}
-                onChange={(e) => setRecipient(e.target.value)}
-                required
-                placeholder="0x… or alice.eth"
-                className={`${inputClass} font-mono`}
-              />
-            </Field>
+      {/* Right — dark brand / summary */}
+      <aside className="flex w-full flex-col justify-between gap-10 bg-foreground px-8 py-12 text-background lg:w-[46%] lg:px-16 lg:py-16">
+        <div className="flex items-center justify-between">
+          <Link href="/" className="font-display text-xl font-bold">
+            paylink
+          </Link>
+          <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs text-background/80">
+            <span className="h-2 w-2 rounded-full bg-up" />
+            Base Sepolia
+          </span>
+        </div>
 
-            {error && (
-              <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">
-                {error}
-              </p>
-            )}
-
-            <button
-              type="submit"
-              disabled={submitting}
-              className="btn-accent w-full px-4 py-3.5 font-semibold"
-            >
-              {submitting ? "Creating…" : "Create payment link"}
-            </button>
-            </form>
-          </SpotlightCard>
-
-          <p className="mt-4 text-center text-xs text-[var(--muted)]">
-            No signup, no fees · a unique cents-suffix makes each request
-            auto-detectable.
+        <div>
+          <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-sm">
+            <span className="rounded-full bg-background px-2.5 py-0.5 font-bold text-foreground">
+              New
+            </span>
+            Payment request
+          </span>
+          <h1 className="font-display mt-7 text-4xl font-bold leading-[1.08] sm:text-5xl">
+            Request USDC. Know the second it&apos;s paid.
+          </h1>
+          <p className="mt-6 max-w-sm text-sm leading-relaxed text-background/60">
+            A unique cents-suffix makes each request auto-detectable on-chain.
+            No signup, no fees.
           </p>
         </div>
-      </main>
+
+        <div className="flex items-center gap-5 text-xs tracking-widest text-background/45">
+          <span>REQUEST</span>
+          <span className="h-1 w-1 rounded-full bg-background/30" />
+          <span>SHARE</span>
+          <span className="h-1 w-1 rounded-full bg-background/30" />
+          <span>CONFIRM</span>
+        </div>
+      </aside>
     </div>
   );
 }
-
-const inputClass =
-  "w-full rounded-xl border border-[var(--hairline)] bg-[#faf6f0] px-3.5 py-3 text-sm text-foreground outline-none transition-colors placeholder:text-black/25 focus:border-violet-500/70 focus:bg-white focus:ring-2 focus:ring-violet-500/15";
 
 function Field({
   label,
@@ -133,7 +145,7 @@ function Field({
 }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-[var(--muted)]">
+      <span className="mb-2.5 block text-xs tracking-wider text-muted">
         {label}
       </span>
       {children}

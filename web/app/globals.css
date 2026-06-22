@@ -1,35 +1,33 @@
 @import "tailwindcss";
 
+/* Light editorial "NexYield" system — off-white canvas, near-black ink,
+   monospace body, hairline-bordered cards, yellow-lime accent, orange labels. */
 :root {
-  /* Warm light theme (MetaMask-style). */
-  --background: #fbf1e7; /* cream */
-  --foreground: #1b140a; /* ink */
-  --muted: #7a7264;
-  --surface: #ffffff;
-  --hairline: rgba(27, 20, 10, 0.08);
+  --background: #f3f2ee;
+  --foreground: #111111;
+  --muted: #6b6b66;
+  --surface: #fbfbf9;
+  --hairline: rgba(0, 0, 0, 0.14);
+  --hairline-strong: rgba(0, 0, 0, 0.28);
 
-  /* Vivid bento block colors. */
-  --c-purple: #3c1a78;
-  --c-purple-ink: #d9c6ff;
-  --c-green: #0c3b2e;
-  --c-green-ink: #bbf7d0;
-  --c-coral: #ff7a59;
-  --c-coral-ink: #2a0e06;
-  --c-lavender: #ead9fb;
-  --c-lavender-ink: #3c1a78;
-  --c-lime: #c6f24e;
+  --accent-from: #f7e92b;
+  --accent-to: #b4f000;
+  --label: #ff5b29; /* orange step labels */
 
-  /* One vivid accent: purple -> coral, used sparingly. */
-  --accent-from: #6d28d9;
-  --accent-to: #ff6b4a;
-  --live: #10b981;
+  --up: #1f9d57;
+  --down: #d6442b;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-muted: var(--muted);
-  --font-sans: var(--font-geist-sans);
+  --color-surface: var(--surface);
+  --color-label: var(--label);
+  --color-up: var(--up);
+  --color-down: var(--down);
+  /* Body + everything default to mono; headings opt into display. */
+  --font-sans: var(--font-geist-mono);
   --font-mono: var(--font-geist-mono);
 }
 
@@ -40,126 +38,191 @@ html {
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-sans), system-ui, sans-serif;
+  font-family: var(--font-geist-mono), ui-monospace, "SFMono-Regular", monospace;
   -webkit-font-smoothing: antialiased;
 }
 
-/* Subtle warm depth: faint cream highlights, very low opacity. No neon. */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(50rem 34rem at 12% -6%, rgba(109, 40, 217, 0.06), transparent 70%),
-    radial-gradient(46rem 30rem at 92% 4%, rgba(255, 107, 74, 0.07), transparent 70%);
+/* Bricolage display for the wordmark + big headings. */
+.font-display {
+  font-family: var(--font-display), var(--font-geist-mono), sans-serif;
+  letter-spacing: -0.01em;
 }
 
-/* --- reusable surfaces --- */
-
-/* Clean white card. */
-.glass {
-  background: var(--surface);
-  border: 1px solid var(--hairline);
-  border-radius: 1.25rem;
-  box-shadow:
-    0 1px 2px rgba(27, 20, 10, 0.04),
-    0 24px 60px -36px rgba(27, 20, 10, 0.28);
+/* Borderless filled card. */
+.card {
+  background: rgba(0, 0, 0, 0.035);
+  border-radius: 20px;
+  transition: background 0.18s ease, transform 0.18s ease;
+}
+.card:hover {
+  background: rgba(0, 0, 0, 0.055);
 }
 
-/* Bento color blocks. */
-.card-purple {
-  background: var(--c-purple);
-  color: #fff;
-}
-.card-green {
-  background: var(--c-green);
-  color: #fff;
-}
-.card-coral {
-  background: var(--c-coral);
-  color: var(--c-coral-ink);
-}
-.card-lavender {
-  background: var(--c-lavender);
-  color: var(--c-lavender-ink);
+/* Yellow-lime accent gradient (highlight card / footer band / orb fallback). */
+.grad-lime {
+  background: linear-gradient(135deg, var(--accent-from), var(--accent-to));
 }
 
-/* Vivid accent text (one highlighted word / links). */
-.text-accent {
-  background-image: linear-gradient(100deg, var(--accent-from), var(--accent-to));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-/* Solid black pill button. */
-.btn-accent {
-  background: var(--foreground);
-  color: #fff;
+/* Section tag pill: "All" dark segment + mono label (borderless). */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  background: rgba(0, 0, 0, 0.05);
   border-radius: 9999px;
-  box-shadow: 0 10px 26px -12px rgba(27, 20, 10, 0.6);
-  transition:
-    transform 0.15s ease,
-    box-shadow 0.15s ease,
-    opacity 0.15s ease;
+  padding: 0.3rem 0.85rem 0.3rem 0.35rem;
+  font-size: 0.8rem;
 }
-.btn-accent:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 16px 34px -12px rgba(27, 20, 10, 0.7);
-}
-.btn-accent:active {
-  transform: translateY(0);
-}
-.btn-accent:disabled {
-  opacity: 0.55;
-  transform: none;
+.tag__all {
+  background: var(--foreground);
+  color: var(--background);
+  border-radius: 9999px;
+  padding: 0.12rem 0.6rem;
+  font-weight: 700;
 }
 
-/* Light network pill. */
+/* Filled rounded icon tile (borderless). */
+.icon-frame {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.05);
+  color: var(--foreground);
+}
+
+/* Black pill CTA + trailing rounded-square holding a return glyph. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  background: var(--foreground);
+  color: var(--background);
+  border-radius: 9999px;
+  padding: 0.4rem 0.4rem 0.4rem 1.3rem;
+  font-weight: 400;
+  font-size: 0.9rem;
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+.btn:hover {
+  transform: translateY(-1px);
+}
+.btn:disabled {
+  opacity: 0.5;
+  transform: none;
+  cursor: not-allowed;
+}
+.btn__key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.85rem;
+  height: 1.85rem;
+  border-radius: 9999px;
+  background: var(--background);
+  color: var(--foreground);
+}
+/* Light variant (on dark/gradient surfaces). */
+.btn-invert {
+  background: var(--background);
+  color: var(--foreground);
+}
+.btn-invert .btn__key {
+  background: var(--foreground);
+  color: var(--background);
+}
+
+/* Compact secondary button (nav) — ghost outline pill, inline arrow. */
+.btn-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  background: transparent;
+  color: var(--foreground);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 9999px;
+  padding: 0.5rem 1.05rem;
+  font-weight: 400;
+  font-size: 0.85rem;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.btn-nav:hover {
+  background: rgba(0, 0, 0, 0.04);
+  border-color: var(--foreground);
+}
+
+/* Active nav item pill (borderless). */
+.nav-pill {
+  background: rgba(0, 0, 0, 0.06);
+  border-radius: 9999px;
+  padding: 0.3rem 0.85rem;
+}
+
+/* Network pill. */
 .net-pill {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.35rem 0.8rem;
+  padding: 0.35rem 0.85rem;
   border-radius: 9999px;
-  border: 1px solid var(--hairline);
-  background: var(--surface);
-  font-size: 0.72rem;
-  letter-spacing: 0.02em;
+  background: rgba(0, 0, 0, 0.05);
+  font-size: 0.75rem;
   color: var(--foreground);
-  box-shadow: 0 1px 2px rgba(27, 20, 10, 0.04);
 }
 .net-dot {
   width: 0.45rem;
   height: 0.45rem;
   border-radius: 9999px;
-  background: var(--live);
-  box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.6);
-  animation: live-pulse 2s ease-out infinite;
+  background: var(--up);
 }
 
-@keyframes live-pulse {
-  0% {
-    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.5);
-  }
-  70% {
-    box-shadow: 0 0 0 0.5rem rgba(16, 185, 129, 0);
-  }
-  100% {
-    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
-  }
+/* Borderless filled input — no visible box, rounded. */
+.input {
+  width: 100%;
+  background: rgba(0, 0, 0, 0.05);
+  color: var(--foreground);
+  border: 0;
+  border-radius: 14px;
+  padding: 0.95rem 1.1rem;
+  font-size: 1rem;
+  outline: none;
+  transition: box-shadow 0.15s ease, background 0.15s ease;
+}
+.input::placeholder {
+  color: var(--muted);
+}
+.input:focus {
+  background: rgba(0, 0, 0, 0.03);
+  box-shadow: 0 0 0 2px var(--foreground);
 }
 
-/* One-shot celebratory pop for the confirmed checkmark. */
+/* Diagonal hatch fill (section edge decoration). */
+.hatch {
+  background-image: repeating-linear-gradient(
+    45deg,
+    var(--hairline) 0,
+    var(--hairline) 1px,
+    transparent 1px,
+    transparent 9px
+  );
+}
+
+/* Radial mask to turn the rectangular Strands canvas into a soft orb. */
+.orb-mask {
+  -webkit-mask-image: radial-gradient(closest-side, #000 72%, transparent 100%);
+  mask-image: radial-gradient(closest-side, #000 72%, transparent 100%);
+}
+
+/* Animations (kept minimal). */
 @keyframes pop {
   0% {
-    transform: scale(0.5);
+    transform: scale(0.6);
     opacity: 0;
   }
   60% {
-    transform: scale(1.15);
+    transform: scale(1.08);
   }
   100% {
     transform: scale(1);
@@ -167,10 +230,8 @@ body::before {
   }
 }
 .animate-pop {
-  animation: pop 0.45s ease-out both;
+  animation: pop 0.4s ease-out both;
 }
-
-/* Soft pulse for a live/waiting indicator. */
 @keyframes soft-pulse {
   0%,
   100% {
@@ -183,11 +244,9 @@ body::before {
 .animate-soft-pulse {
   animation: soft-pulse 1.8s ease-in-out infinite;
 }
-
 @media (prefers-reduced-motion: reduce) {
   .animate-pop,
-  .animate-soft-pulse,
-  .net-dot {
+  .animate-soft-pulse {
     animation: none !important;
   }
 }

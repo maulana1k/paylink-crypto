@@ -1,12 +1,16 @@
 "use client";
 
-import { QRCodeSVG } from "qrcode.react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
-import { BrandMark, NetworkPill } from "../ui";
+import {
+  ArrowLeft,
+  ArrowRightUp,
+  CheckCircle,
+  Copy,
+} from "@solar-icons/react";
 import CountUp from "../../components/reactbits/CountUp";
-import TiltedCard from "../../components/reactbits/TiltedCard";
+import FancyQR from "../../components/FancyQR";
 
 type Status = "pending" | "detected" | "confirmed" | "underpaid" | "overpaid";
 
@@ -76,133 +80,137 @@ function StatusView() {
   }
 
   if (!id) return <Centered>Missing request id.</Centered>;
-  if (error) return <Centered>⚠️ {error}</Centered>;
+  if (error) return <Centered>{error}</Centered>;
   if (!data) return <Centered>Loading…</Centered>;
 
   const badge = statusBadge(data);
   const showQR = data.status === "pending";
 
   return (
-    <div className="flex flex-1 flex-col">
-      <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-6 py-5">
-        <BrandMark />
-        <NetworkPill />
-      </header>
+    <div className="flex flex-1 flex-col lg:flex-row">
+      {/* Left — light pay / confirmation panel */}
+      <main className="flex w-full flex-col items-center justify-center px-8 py-16 lg:flex-1 lg:px-16">
+        {showQR ? (
+          <div className="w-full max-w-md">
+            <span className="text-xs tracking-wider text-muted">
+              SHAREABLE LINK
+            </span>
+            <button
+              onClick={copyLink}
+              className="mt-2.5 flex w-full items-center justify-between gap-3 rounded-2xl bg-black/[0.05] px-4 py-3.5 text-left text-sm transition-colors hover:bg-black/[0.08]"
+            >
+              <span className="truncate">{shareUrl}</span>
+              <span className="flex shrink-0 items-center gap-1.5 font-medium">
+                {linkCopied ? (
+                  <CheckCircle size={16} weight="Bold" />
+                ) : (
+                  <Copy size={16} weight="Linear" />
+                )}
+                {linkCopied ? "copied" : "copy"}
+              </span>
+            </button>
 
-      <main className="flex flex-1 items-center justify-center p-6">
-        <div className="glass w-full max-w-lg rounded-[2rem] p-8 text-center sm:p-10">
-          <p className="text-xs font-medium uppercase tracking-[0.18em] text-[var(--muted)]">
-            {data.label || "Payment request"}
+            <div className="mt-9 flex flex-col items-center">
+              <div className="rounded-3xl bg-white p-6 shadow-[0_20px_60px_-24px_rgba(0,0,0,0.4)]">
+                <FancyQR value={data.eip681Uri} size={232} />
+              </div>
+              <p className="mt-5 text-center text-sm text-muted">
+                Scan with a wallet to pay, or share the link above.
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-col items-center gap-4 text-center">
+            <div
+              className={`animate-pop ${
+                data.status === "confirmed" ? "text-up" : "text-foreground"
+              }`}
+              aria-hidden
+            >
+              <CheckCircle size={84} weight="Bold" />
+            </div>
+            <p className="font-display text-2xl font-bold">{badge.text}</p>
+            <p className="max-w-xs text-sm text-muted">
+              {data.status === "confirmed"
+                ? "The payment settled on-chain. You're all set."
+                : "Payment seen on-chain. Check the amount on the right."}
+            </p>
+          </div>
+        )}
+      </main>
+
+      {/* Right — dark request summary */}
+      <aside className="flex w-full flex-col justify-between gap-10 bg-foreground px-8 py-12 text-background lg:w-[46%] lg:px-16 lg:py-16">
+        <Link href="/" className="font-display text-xl font-bold">
+          paylink
+        </Link>
+
+        <div className="flex flex-col gap-7">
+          <p className="text-xs tracking-wider text-background/50">
+            {(data.label || "PAYMENT REQUEST").toUpperCase()}
           </p>
 
-          {/* Huge amount */}
-          <div className="mt-3 flex items-baseline justify-center gap-2 font-mono font-bold tracking-tight">
+          <div className="flex items-baseline gap-3">
             <CountUp
               to={Number(data.amount)}
-              duration={1.1}
-              className="text-accent text-6xl sm:text-7xl"
+              duration={0.5}
+              className="font-display text-6xl font-bold tracking-tight sm:text-7xl"
             />
-            <span className="text-xl text-[var(--muted)] sm:text-2xl">USDC</span>
+            <span className="text-xl text-background/50">USDC</span>
           </div>
 
-          {data.status === "confirmed" && (
-            <div className="animate-pop mt-6 text-7xl" aria-hidden>
-              ✅
-            </div>
-          )}
-
-          <div
-            className={`mt-6 inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold ${badge.cls}`}
-          >
-            <span className={badge.live ? "animate-soft-pulse" : ""}>
-              {badge.text}
-            </span>
+          <div className="inline-flex w-fit items-center gap-2 rounded-full bg-white/10 px-3.5 py-1.5 text-sm">
+            <span
+              className={`h-2 w-2 rounded-full ${badge.dotCls} ${
+                badge.live ? "animate-soft-pulse" : ""
+              }`}
+              aria-hidden
+            />
+            <span className={badge.cls}>{badge.text}</span>
           </div>
 
-          {showQR && (
-            <>
-              {/* Shareable link — primary action */}
-              <div className="mt-8 text-left">
-                <span className="text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
-                  Shareable link
-                </span>
-                <button
-                  onClick={copyLink}
-                  className="mt-2 flex w-full items-center justify-between gap-2 rounded-2xl border-2 border-violet-300 bg-violet-50 px-4 py-3 text-left font-mono text-sm transition-colors hover:border-violet-400"
-                >
-                  <span className="truncate text-foreground">{shareUrl}</span>
-                  <span className="text-accent shrink-0 font-semibold">
-                    {linkCopied ? "copied" : "copy link"}
-                  </span>
-                </button>
-                <p className="mt-2 text-xs text-[var(--muted)]">
-                  Send this link — it confirms itself on-chain when paid.
-                </p>
-              </div>
-
-              {/* QR with stacked + tilt card effect */}
-              <div className="mt-10 flex flex-col items-center">
-                <div className="relative w-fit">
-                  <div
-                    aria-hidden
-                    className="card-coral absolute inset-0 -rotate-3 rounded-[1.75rem]"
-                  />
-                  <div
-                    aria-hidden
-                    className="card-purple absolute inset-0 rotate-3 rounded-[1.75rem]"
-                  />
-                  <TiltedCard
-                    rotateAmplitude={10}
-                    scaleOnHover={1.05}
-                    className="rounded-[1.75rem] bg-white p-5 shadow-2xl shadow-violet-900/20"
-                  >
-                    <QRCodeSVG value={data.eip681Uri} size={224} />
-                  </TiltedCard>
-                </div>
-                <p className="mt-4 text-xs text-[var(--muted)]">
-                  Or scan with a wallet to pay
-                </p>
-              </div>
-            </>
-          )}
-
-          {/* Recipient */}
-          <div className="mt-8 text-left">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
-              Send to{resolvedFrom ? ` · resolved from ${resolvedFrom}` : ""}
+          <div>
+            <span className="text-xs tracking-wider text-background/50">
+              SEND TO{resolvedFrom ? ` · FROM ${resolvedFrom.toUpperCase()}` : ""}
             </span>
             <button
               onClick={copy}
-              className="mt-2 flex w-full items-center justify-between gap-2 rounded-2xl border border-[var(--hairline)] bg-[#faf6f0] px-4 py-3 text-left font-mono text-xs transition-colors hover:border-violet-300"
+              className="mt-2.5 flex w-full items-center justify-between gap-3 rounded-2xl bg-white/10 px-4 py-3.5 text-left text-sm transition-colors hover:bg-white/[0.16]"
             >
-              <span className="truncate text-foreground">{data.recipient}</span>
-              <span className="text-accent shrink-0 font-semibold">
+              <span className="truncate">{data.recipient}</span>
+              <span className="flex shrink-0 items-center gap-1.5 font-medium">
+                {copied ? (
+                  <CheckCircle size={16} weight="Bold" />
+                ) : (
+                  <Copy size={16} weight="Linear" />
+                )}
                 {copied ? "copied" : "copy"}
               </span>
             </button>
           </div>
+        </div>
 
+        <div className="flex items-center justify-between text-sm">
+          <Link
+            href="/create"
+            className="inline-flex items-center gap-1.5 text-background/60 transition-colors hover:text-background"
+          >
+            <ArrowLeft size={16} weight="Linear" />
+            Create another
+          </Link>
           {data.txHash && (
             <a
               href={`https://sepolia.basescan.org/tx/${data.txHash}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-accent mt-6 inline-block font-mono text-sm font-semibold hover:underline"
+              className="inline-flex items-center gap-1.5 font-medium hover:underline"
             >
-              View transaction ↗
+              Transaction
+              <ArrowRightUp size={16} weight="Bold" />
             </a>
           )}
-
-          <div className="mt-8 border-t border-[var(--hairline)] pt-6">
-            <Link
-              href="/create"
-              className="text-sm text-[var(--muted)] transition-colors hover:text-foreground"
-            >
-              ← Create another
-            </Link>
-          </div>
         </div>
-      </main>
+      </aside>
     </div>
   );
 }
@@ -210,38 +218,53 @@ function StatusView() {
 function statusBadge(d: RequestData): {
   text: string;
   cls: string;
+  dotCls: string;
   live: boolean;
 } {
-  const green = "bg-emerald-100 text-emerald-700";
-  const violet = "bg-violet-100 text-violet-700";
-  const red = "bg-red-100 text-red-700";
   switch (d.status) {
     case "confirmed":
-      return { text: "Confirmed on-chain", cls: green, live: false };
+      return {
+        text: "Confirmed on-chain",
+        cls: "text-up",
+        dotCls: "bg-up",
+        live: false,
+      };
     case "detected":
       return {
-        text: `Detected · confirming ${d.confirmations ?? 0}/${
+        text: `Detected, confirming ${d.confirmations ?? 0}/${
           d.confirmationsRequired ?? 1
         }`,
-        cls: violet,
+        cls: "text-background",
+        dotCls: "bg-[var(--label)]",
         live: true,
       };
     case "underpaid":
       return {
         text: `Underpaid by ${d.delta?.replace("-", "")} USDC`,
-        cls: red,
+        cls: "text-down",
+        dotCls: "bg-down",
         live: false,
       };
     case "overpaid":
-      return { text: `Overpaid by ${d.delta} USDC`, cls: red, live: false };
+      return {
+        text: `Overpaid by ${d.delta} USDC`,
+        cls: "text-down",
+        dotCls: "bg-down",
+        live: false,
+      };
     default:
-      return { text: "Waiting for payment…", cls: violet, live: true };
+      return {
+        text: "Waiting for payment…",
+        cls: "text-background",
+        dotCls: "bg-background/60",
+        live: true,
+      };
   }
 }
 
 function Centered({ children }: { children: React.ReactNode }) {
   return (
-    <main className="flex flex-1 items-center justify-center p-6 text-sm text-[var(--muted)]">
+    <main className="flex flex-1 items-center justify-center p-6 text-sm text-muted">
       {children}
     </main>
   );

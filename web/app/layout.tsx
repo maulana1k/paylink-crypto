@@ -1,21 +1,22 @@
 import type { Metadata } from "next";
-import { Space_Grotesk, Geist_Mono } from "next/font/google";
+import { Bricolage_Grotesque, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
-// Space Grotesk for big clean display + body; keep the var name so globals.css
-// mapping is unchanged. Geist Mono stays for amounts / addresses / tx hashes.
-const geistSans = Space_Grotesk({
-  variable: "--font-geist-sans",
+// Bricolage Grotesque — characterful display for the wordmark + big headings.
+const display = Bricolage_Grotesque({
+  variable: "--font-display",
+  subsets: ["latin"],
+  weight: ["400", "600", "700", "800"],
+});
+
+// JetBrains Mono — the editorial workhorse: body, labels, nav, numbers.
+const mono = JetBrains_Mono({
+  variable: "--font-geist-mono",
   subsets: ["latin"],
   weight: ["400", "500", "700"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
-
-const title = "paylink — request crypto, know the second it's paid";
+const title = "paylink · request crypto, know the second it's paid";
 const description =
   "Shareable USDC payment links that confirm themselves on-chain. No signup, no fees.";
 
@@ -43,7 +44,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${display.variable} ${mono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
