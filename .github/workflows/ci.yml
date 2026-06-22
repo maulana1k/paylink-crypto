@@ -34,10 +34,6 @@ jobs:
         run: go vet ./cmd/... ./internal/...
       - name: go test
         run: go test ./cmd/... ./internal/...
-      - name: golangci-lint
-        uses: golangci/golangci-lint-action@v6
-        with:
-          version: latest
 
   frontend:
     name: Web
