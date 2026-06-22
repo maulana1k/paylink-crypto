@@ -9,6 +9,7 @@ web/.next/
 # Env / secrets
 *.env
 .env*
+!.env.example
 
 # OS / editor junk
 .DS_Store

@@ -15,7 +15,7 @@ REGION        ?= asia-southeast1
 SERVICE       ?= paylink
 CONFIRMATIONS ?= 2
 
-.PHONY: web build run dev-api dev-web test docker deploy clean
+.PHONY: web build run dev-api dev-web test fmt lint docker deploy clean
 
 web: ## Build the Next.js static export -> web/out
 	cd web && npm install && npm run build
@@ -34,6 +34,16 @@ dev-web: ## Run the Next.js dev server on :3000 (proxies /api -> :8080)
 
 test: ## Run Go tests (scoped to our packages; avoids web/node_modules)
 	go test ./cmd/... ./internal/...
+
+fmt: ## Format Go code and tidy modules
+	gofmt -w cmd internal
+	go mod tidy
+
+lint: ## Lint Go code (requires golangci-lint) + the frontend
+	gofmt -l cmd internal
+	go vet ./cmd/... ./internal/...
+	command -v golangci-lint >/dev/null && golangci-lint run || echo "golangci-lint not installed; ran gofmt+vet only"
+	cd web && npm run lint
 
 docker: ## Build the production container image
 	docker build -t $(SERVICE) .

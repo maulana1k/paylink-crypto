@@ -1,0 +1,15 @@
+# golangci-lint config. Conservative: the default linters plus a few high-signal
+# extras, with golangci-lint's default exclusions kept on (so e.g. unchecked
+# Close()/Fprintf aren't flagged). Scoped to the Go code; web/ is linted by eslint.
+run:
+  timeout: 5m
+
+linters:
+  enable:
+    - gofmt
+    - goimports
+    - misspell
+    - unconvert
+
+issues:
+  exclude-use-default: true
