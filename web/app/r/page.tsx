@@ -8,9 +8,11 @@ import {
   ArrowRightUp,
   CheckCircle,
   Copy,
+  Wallet,
 } from "@solar-icons/react";
 import CountUp from "../../components/reactbits/CountUp";
 import FancyQR from "../../components/FancyQR";
+import ShapeGrid from "../../components/reactbits/ShapeGrid";
 
 type Status = "pending" | "detected" | "confirmed" | "underpaid" | "overpaid";
 
@@ -28,6 +30,29 @@ type RequestData = {
   eip681Uri: string;
 };
 
+type EthereumProvider = {
+  request: (args: { method: string; params?: unknown[] }) => Promise<unknown>;
+};
+
+// parseEip681 extracts the token contract, chain, recipient, and base-unit
+// amount from an EIP-681 ERC-20 transfer URI.
+function parseEip681(uri: string) {
+  const m = uri.match(/^ethereum:([^@]+)@(\d+)\/transfer\?(.+)$/);
+  if (!m) return null;
+  const qs = new URLSearchParams(m[3]);
+  const to = qs.get("address");
+  const amt = qs.get("uint256");
+  if (!to || !amt) return null;
+  return { token: m[1], chainId: Number(m[2]), to, amount: BigInt(amt) };
+}
+
+// buildTransferData encodes an ERC-20 transfer(address,uint256) call.
+function buildTransferData(to: string, amount: bigint): string {
+  const addr = to.toLowerCase().replace(/^0x/, "").padStart(64, "0");
+  const amt = amount.toString(16).padStart(64, "0");
+  return "0xa9059cbb" + addr + amt;
+}
+
 function StatusView() {
   const params = useSearchParams();
   const id = params.get("id");
@@ -37,9 +62,16 @@ function StatusView() {
   const [copied, setCopied] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
   const [shareUrl, setShareUrl] = useState("");
+  const [hasWallet, setHasWallet] = useState(false);
+  const [paying, setPaying] = useState(false);
+  const [payError, setPayError] = useState("");
 
   useEffect(() => {
     setShareUrl(window.location.href);
+    setHasWallet(
+      typeof window !== "undefined" &&
+      Boolean((window as { ethereum?: unknown }).ethereum),
+    );
   }, []);
 
   const load = useCallback(async () => {
@@ -79,6 +111,73 @@ function StatusView() {
     setTimeout(() => setLinkCopied(false), 1500);
   }
 
+  async function payWithWallet() {
+    const eth = (window as { ethereum?: EthereumProvider }).ethereum;
+    if (!eth || !data) return;
+    const parsed = parseEip681(data.eip681Uri);
+    if (!parsed) {
+      setPayError("Could not read the payment request.");
+      return;
+    }
+    setPayError("");
+    setPaying(true);
+    try {
+      const accounts = (await eth.request({
+        method: "eth_requestAccounts",
+      })) as string[];
+      const from = accounts[0];
+
+      const wantChain = "0x" + parsed.chainId.toString(16);
+      const current = (await eth.request({ method: "eth_chainId" })) as string;
+      if (current.toLowerCase() !== wantChain.toLowerCase()) {
+        try {
+          await eth.request({
+            method: "wallet_switchEthereumChain",
+            params: [{ chainId: wantChain }],
+          });
+        } catch (switchErr) {
+          if ((switchErr as { code?: number }).code === 4902) {
+            await eth.request({
+              method: "wallet_addEthereumChain",
+              params: [
+                {
+                  chainId: wantChain,
+                  chainName: "Base Sepolia",
+                  nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+                  rpcUrls: ["https://sepolia.base.org"],
+                  blockExplorerUrls: ["https://sepolia.basescan.org"],
+                },
+              ],
+            });
+          } else {
+            throw switchErr;
+          }
+        }
+      }
+
+      await eth.request({
+        method: "eth_sendTransaction",
+        params: [
+          {
+            from,
+            to: parsed.token,
+            data: buildTransferData(parsed.to, parsed.amount),
+          },
+        ],
+      });
+      // Transaction submitted — polling will pick up the on-chain transfer.
+    } catch (err) {
+      const code = (err as { code?: number }).code;
+      if (code === 4001) {
+        setPayError("Payment cancelled.");
+      } else {
+        setPayError(err instanceof Error ? err.message : String(err));
+      }
+    } finally {
+      setPaying(false);
+    }
+  }
+
   if (!id) return <Centered>Missing request id.</Centered>;
   if (error) return <Centered>{error}</Centered>;
   if (!data) return <Centered>Loading…</Centered>;
@@ -88,16 +187,49 @@ function StatusView() {
 
   return (
     <div className="flex flex-1 flex-col lg:flex-row">
-      {/* Left — light pay / confirmation panel */}
-      <main className="flex w-full flex-col items-center justify-center px-8 py-16 lg:flex-1 lg:px-16">
+      {/* Left — light pay / confirmation panel over animated grid */}
+      <main className="relative flex w-full flex-col items-center justify-center overflow-hidden px-8 py-16 lg:flex-1 lg:px-16">
+        <div className="absolute inset-0" aria-hidden>
+          <ShapeGrid
+            direction="diagonal"
+            speed={0.3}
+            squareSize={52}
+            shape="square"
+            borderColor="rgba(0,0,0,0.09)"
+            hoverFillColor="rgba(0,0,0,0.05)"
+          />
+        </div>
+
         {showQR ? (
-          <div className="w-full max-w-md">
-            <span className="text-xs tracking-wider text-muted">
-              SHAREABLE LINK
-            </span>
+          <div className="relative z-10 flex w-full max-w-md flex-col items-center gap-5">
+            {/* QR — floating glass card */}
+            <div className="flex aspect-square w-full items-center justify-center rounded-[28px] bg-white/25 p-7 shadow-[0_24px_70px_-28px_rgba(0,0,0,0.35)] ring-1 ring-white/40 backdrop-blur-xl">
+              <FancyQR value={data.eip681Uri} size={340} />
+            </div>
+
+            {/* Pay with browser wallet (desktop convenience) */}
+            {hasWallet && (
+              <div className="w-full">
+                <button
+                  onClick={payWithWallet}
+                  disabled={paying}
+                  className="btn w-full h-12 justify-center"
+                >
+                  {paying ? "Confirm in wallet…" : "Pay with wallet"}
+
+                </button>
+                {payError && (
+                  <p className="mt-2 text-center text-xs text-[var(--down)]">
+                    {payError}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {/* Link — floating glass field */}
             <button
               onClick={copyLink}
-              className="mt-2.5 flex w-full items-center justify-between gap-3 rounded-2xl bg-black/[0.05] px-4 py-3.5 text-left text-sm transition-colors hover:bg-black/[0.08]"
+              className="flex w-full items-center justify-between gap-3 rounded-full bg-white/25 px-5 py-4 text-left text-sm shadow-[0_24px_70px_-28px_rgba(0,0,0,0.35)] ring-1 ring-white/40 backdrop-blur-xl transition-colors hover:bg-white/40"
             >
               <span className="truncate">{shareUrl}</span>
               <span className="flex shrink-0 items-center gap-1.5 font-medium">
@@ -109,22 +241,12 @@ function StatusView() {
                 {linkCopied ? "copied" : "copy"}
               </span>
             </button>
-
-            <div className="mt-9 flex flex-col items-center">
-              <div className="rounded-3xl bg-white p-6 shadow-[0_20px_60px_-24px_rgba(0,0,0,0.4)]">
-                <FancyQR value={data.eip681Uri} size={232} />
-              </div>
-              <p className="mt-5 text-center text-sm text-muted">
-                Scan with a wallet to pay, or share the link above.
-              </p>
-            </div>
           </div>
         ) : (
-          <div className="flex flex-col items-center gap-4 text-center">
+          <div className="relative z-10 flex flex-col items-center gap-4 rounded-[28px] bg-white/45 px-10 py-12 text-center shadow-[0_24px_70px_-28px_rgba(0,0,0,0.35)] ring-1 ring-black/[0.05] backdrop-blur-xl">
             <div
-              className={`animate-pop ${
-                data.status === "confirmed" ? "text-up" : "text-foreground"
-              }`}
+              className={`animate-pop ${data.status === "confirmed" ? "text-up" : "text-foreground"
+                }`}
               aria-hidden
             >
               <CheckCircle size={84} weight="Bold" />
@@ -161,9 +283,8 @@ function StatusView() {
 
           <div className="inline-flex w-fit items-center gap-2 rounded-full bg-white/10 px-3.5 py-1.5 text-sm">
             <span
-              className={`h-2 w-2 rounded-full ${badge.dotCls} ${
-                badge.live ? "animate-soft-pulse" : ""
-              }`}
+              className={`h-2 w-2 rounded-full ${badge.dotCls} ${badge.live ? "animate-soft-pulse" : ""
+                }`}
               aria-hidden
             />
             <span className={badge.cls}>{badge.text}</span>
@@ -231,9 +352,8 @@ function statusBadge(d: RequestData): {
       };
     case "detected":
       return {
-        text: `Detected, confirming ${d.confirmations ?? 0}/${
-          d.confirmationsRequired ?? 1
-        }`,
+        text: `Detected, confirming ${d.confirmations ?? 0}/${d.confirmationsRequired ?? 1
+          }`,
         cls: "text-background",
         dotCls: "bg-[var(--label)]",
         live: true,
