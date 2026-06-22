@@ -77,7 +77,7 @@ One Go binary serves both the JSON API and the embedded Next export, same-origin
 
 ```
 POST /api/requests   { label, amount, recipient } → { id, amount, recipient, chainId, eip681Uri }
-GET  /api/requests/{id}                            → { id, label, amount, recipient, chainId, status, txHash?, eip681Uri }
+GET  /api/requests/{id}                            → { id, label, amount, recipient, chainId, status, txHash?, delta?, eip681Uri }
 ```
 
 ## Layout
@@ -95,7 +95,7 @@ web/                  # Next.js (App Router, TS, Tailwind) — output: 'export'
 
 ## Prerequisites
 
-- Go 1.26+, Node 20+ / npm, Docker, gcloud SDK
+- Go 1.26+, Node 20+ / npm (CI and the Docker build use Node 24), Docker, gcloud SDK
 - An Alchemy API key (Base Sepolia)
 - A GCP project with Firestore (Native mode)
 
@@ -195,7 +195,7 @@ test in `internal/payments/amount_test.go`.
   the point.
 
 **Out of scope (v1):** multi-chain / multi-token, accounts/login, notifications,
-refunds, fiat conversion, invoicing, confirmation-depth handling.
+refunds, fiat conversion, invoicing.
 
 ## Three questions I'd ask a real user
 
