@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ArrowRightUp } from "@solar-icons/react";
+import { ArrowRight, ArrowRightUp } from "@solar-icons/react";
 
 export default function CreatePage() {
   const router = useRouter();
@@ -82,12 +82,12 @@ export default function CreatePage() {
           <button
             type="submit"
             disabled={submitting}
-            className="btn w-full justify-center"
+            className="btn w-full h-14 justify-center"
           >
-            {submitting ? "Creating…" : "Create payment link"}
-            <span className="btn__key" aria-hidden>
-              <ArrowRightUp size={16} weight="Linear" />
+            <span className="font-semibold tracking-wide">
+              {submitting ? "Creating…" : "Create payment link"}
             </span>
+            <ArrowRight className="ml-2 h-5 w-5" />
           </button>
 
           <p className="text-center text-xs text-muted">
@@ -109,7 +109,7 @@ export default function CreatePage() {
         </div>
 
         <div>
-          <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-sm">
+          <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-3 pr-5 text-sm">
             <span className="rounded-full bg-background px-2.5 py-0.5 font-bold text-foreground">
               New
             </span>

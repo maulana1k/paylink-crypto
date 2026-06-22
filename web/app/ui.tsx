@@ -17,7 +17,7 @@ export function BrandMark() {
       href="/"
       className="font-display text-xl font-bold tracking-tight text-foreground"
     >
-      PayLink
+      Paylink
     </Link>
   );
 }
