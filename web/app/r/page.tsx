@@ -81,8 +81,14 @@ function StatusView() {
       const body = await res.json();
       if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
       setData(body);
+      setError("");
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      // Only a failed *initial* load is fatal. Once we have data, a transient
+      // polling blip must not blank out the live QR/status view.
+      setData((prev) => {
+        if (!prev) setError(err instanceof Error ? err.message : String(err));
+        return prev;
+      });
     }
   }, [id]);
 
@@ -99,16 +105,25 @@ function StatusView() {
 
   async function copy() {
     if (!data) return;
-    await navigator.clipboard.writeText(data.recipient);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
+    try {
+      await navigator.clipboard.writeText(data.recipient);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // Clipboard blocked (no permission / insecure context) — no-op rather
+      // than flashing a false "copied".
+    }
   }
 
   async function copyLink() {
     if (!shareUrl) return;
-    await navigator.clipboard.writeText(shareUrl);
-    setLinkCopied(true);
-    setTimeout(() => setLinkCopied(false), 1500);
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setLinkCopied(true);
+      setTimeout(() => setLinkCopied(false), 1500);
+    } catch {
+      // See copy().
+    }
   }
 
   async function payWithWallet() {
@@ -136,7 +151,10 @@ function StatusView() {
             params: [{ chainId: wantChain }],
           });
         } catch (switchErr) {
-          if ((switchErr as { code?: number }).code === 4902) {
+          if ((switchErr as { code?: number }).code !== 4902) throw switchErr;
+          // Chain not in the wallet — add it. A rejection here is about adding
+          // the network, not the payment, so report it distinctly.
+          try {
             await eth.request({
               method: "wallet_addEthereumChain",
               params: [
@@ -149,8 +167,15 @@ function StatusView() {
                 },
               ],
             });
-          } else {
-            throw switchErr;
+          } catch (addErr) {
+            if ((addErr as { code?: number }).code === 4001) {
+              setPayError("You rejected adding Base Sepolia to your wallet.");
+            } else {
+              setPayError(
+                addErr instanceof Error ? addErr.message : String(addErr),
+              );
+            }
+            return;
           }
         }
       }
@@ -165,7 +190,9 @@ function StatusView() {
           },
         ],
       });
-      // Transaction submitted — polling will pick up the on-chain transfer.
+      // Submitted — refresh now so the status flips to "detected" without
+      // waiting for the next poll tick.
+      load();
     } catch (err) {
       const code = (err as { code?: number }).code;
       if (code === 4001) {
