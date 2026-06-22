@@ -12,7 +12,10 @@ for the full product and architecture spec.
 ## What it does
 
 1. Create a request (label + amount + your address) → get a shareable link + QR.
-2. Share the link. The payer scans the EIP-681 QR; their wallet prefills the USDC transfer.
+2. Share the link. The payer either **scans the EIP-681 QR** (a mobile wallet prefills the
+   USDC transfer) or clicks **Pay with wallet** on desktop, which fires the same transfer
+   through an injected wallet (MetaMask) — auto-switching to Base Sepolia, no token import
+   needed.
 3. The status page auto-flips `pending → paid` once the payment lands on-chain — no
    refreshing a block explorer.
 
@@ -36,8 +39,15 @@ USDC on **Base Sepolia** (testnet, chainId 84532). No accounts, no fees.
    create a request with **your own** Base Sepolia wallet address as the recipient.
 2. Grab test USDC from the [Circle faucet](https://faucet.circle.com) (select Base
    Sepolia) and a little Base Sepolia ETH for gas.
-3. Send the **exact displayed amount** (e.g. `1.0671`) to the address shown.
+3. Pay it: on desktop click **Pay with wallet** (one click — it switches the network and
+   prefills everything), or scan the QR with a mobile wallet and send the **exact displayed
+   amount** (e.g. `1.0671`) to the address shown.
 4. Watch the status page flip ⏳ → ✅ within ~6s, with a link to the transaction.
+
+> **Switch to Base Sepolia first.** A scanned EIP-681 QR does **not** auto-switch the
+> network in MetaMask mobile — if the wallet is on Ethereum mainnet it shows the token as
+> "Unknown" and asks for mainnet ETH gas you don't have. Select **Base Sepolia** before
+> scanning. The desktop **Pay with wallet** button handles the switch for you.
 
 ## Architecture
 
@@ -209,7 +219,13 @@ After the core loop worked, I deepened the *one job* without diluting the produc
   mainnet even though payment is on Base Sepolia) as well as a raw `0x` address.
 - **Link unfurls** — the Go server injects per-request Open Graph / Twitter meta into `/r`, so a
   shared link previews "Requesting 25 USDC — design work" in Telegram/Discord/DMs.
-- **Taste pass** — clear loading/empty/error states, mobile-friendly QR + copy, a small
+- **One-click desktop pay** — a **Pay with wallet** button on the status page builds the EIP-681
+  `transfer` calldata and fires it through an injected wallet (`eth_sendTransaction`), auto-switching
+  (or adding) Base Sepolia. No QR, no manual amount entry, no token import — and it shows only when a
+  browser wallet is present, so the mobile QR flow stays clean.
+- **Taste pass** — an editorial light-theme redesign across landing / create / status (animated grid
+  backdrop, fancy styled QR, side-by-side create + pay layout); clear loading/empty/error states,
+  resilient polling that survives a transient network blip, mobile-friendly QR + copy, and a small
   confirmation moment.
 
 ## Roadmap — deliberately not building (yet)
