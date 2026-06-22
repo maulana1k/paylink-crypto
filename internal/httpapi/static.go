@@ -30,6 +30,14 @@ func spaHandler(staticFS fs.FS) http.Handler {
 			return
 		}
 
+		// Extensionless real file: the metadata image routes export as plain
+		// files (out/icon, out/opengraph-image, …) and are referenced without an
+		// extension. Serve the file rather than falling through to the SPA shell.
+		if info, err := fs.Stat(staticFS, reqPath); err == nil && !info.IsDir() {
+			fileServer.ServeHTTP(w, r)
+			return
+		}
+
 		// Clean route like /create: prefer the exported <route>.html so we serve
 		// it directly instead of triggering http.FileServer's directory redirect.
 		if f, err := staticFS.Open(reqPath + ".html"); err == nil {

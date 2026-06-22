@@ -5,6 +5,7 @@ import (
 	"html"
 	"io/fs"
 	"net/http"
+	"regexp"
 	"strings"
 
 	"paylink/internal/store"
@@ -46,10 +47,11 @@ func metaFor(req store.Request) string {
 	case store.StatusDetected:
 		desc = "Payment detected, confirming…"
 	}
+	// Only the per-request title/description. The branded og:image and
+	// twitter:card=summary_large_image come from the static export's own tags,
+	// which injectMeta leaves in place.
 	return tag("og:title", title) +
 		tag("og:description", desc) +
-		tag("og:type", "website") +
-		tag("twitter:card", "summary") +
 		tag("twitter:title", title) +
 		tag("twitter:description", desc)
 }
@@ -58,10 +60,16 @@ func tag(property, content string) string {
 	return fmt.Sprintf(`<meta property=%q content=%q>`, property, html.EscapeString(content))
 }
 
+// overlapping meta tags the static export emits site-wide; we strip these so the
+// per-request versions don't end up duplicated (scrapers may pick the wrong one).
+var genericMetaRE = regexp.MustCompile(
+	`<meta\s+(?:property|name)="(?:og:title|og:description|twitter:title|twitter:description)"[^>]*>`,
+)
+
 func injectMeta(page []byte, meta string) []byte {
-	s := string(page)
+	s := genericMetaRE.ReplaceAllString(string(page), "")
 	if i := strings.Index(s, "</head>"); i >= 0 {
 		return []byte(s[:i] + meta + s[i:])
 	}
-	return page
+	return []byte(s)
 }

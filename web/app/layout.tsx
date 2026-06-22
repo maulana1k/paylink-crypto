@@ -21,6 +21,7 @@ const description =
   "Shareable USDC payment links that confirm themselves on-chain. No signup, no fees.";
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://paylink-183820388674.asia-southeast1.run.app"),
   title,
   description,
   openGraph: {
