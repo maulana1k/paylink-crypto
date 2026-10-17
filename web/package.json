@@ -17,7 +17,7 @@
     "ogl": "^1.0.11",
     "qr-code-styling": "^1.9.2",
     "qrcode.react": "^4.2.0",
-    "react": "19.2.4",
+    "react": "19.2.7",
     "react-dom": "19.2.4"
   },
   "devDependencies": {
